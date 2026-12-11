@@ -3,7 +3,9 @@ using System.Net;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
+using OpenTelemetry.Logs;
 using PxMCP.Configuration;
 using PxMCP.Services;
 
@@ -52,6 +54,10 @@ public class Program
         Action<IServiceCollection>? configureServices = null)
     {
         AppContext.SetSwitch("System.Text.Json.Serialization.RespectNullableAnnotations", true);
+
+        ApplicationInsightsConfig applicationInsights = new(
+            builder.Configuration.GetSection(ApplicationInsightsConfig.SectionName));
+        AddApplicationInsights(builder.Logging, applicationInsights);
 
         PxApiOptions pxApiOptions = builder.Configuration
             .GetSection(PxApiOptions.SectionName)
@@ -146,6 +152,35 @@ public class Program
         app.MapMcp(McpRequestValidationMiddleware.McpPath).RequireRateLimiting(McpConcurrencyPolicyName);
 
         return app;
+    }
+
+    internal static void AddApplicationInsights(
+        ILoggingBuilder logging,
+        ApplicationInsightsConfig configuration)
+    {
+        if (!configuration.IsEnabled)
+        {
+            return;
+        }
+
+        logging.Services.AddApplicationInsightsTelemetry(options =>
+        {
+            options.ConnectionString = configuration.ConnectionString;
+            options.SamplingRatio = configuration.SamplingRatio;
+            options.EnableTraceBasedLogsSampler = configuration.EnableTraceBasedLogsSampler;
+            options.EnableDependencyTrackingTelemetryModule = false;
+        });
+        logging.Services.Configure<OpenTelemetryLoggerOptions>(options => options.IncludeScopes = true);
+        logging.Services.Configure<LoggerFilterOptions>(options =>
+        {
+            LoggerFilterRule? defaultRule = options.Rules.FirstOrDefault(rule => rule.CategoryName is null &&
+                (rule.ProviderName == typeof(OpenTelemetryLoggerProvider).FullName ||
+                 rule.ProviderName == nameof(OpenTelemetryLoggerProvider)));
+            if (defaultRule is not null)
+            {
+                options.Rules.Remove(defaultRule);
+            }
+        });
     }
 
     private static Uri CreatePxApiBaseAddress(string? baseUrl)

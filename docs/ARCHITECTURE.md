@@ -21,6 +21,7 @@ PxMCP.slnx
 - Validates `PxApi:BaseUrl` at application creation; it must be an absolute HTTP(S) URL without user information, query, or fragment
 - Binds `McpSecurityOptions` from the `"McpSecurity"` section into an immutable `McpRequestPolicy` singleton; invalid hosts or origins fail at application creation
 - Registers `PxApiClient` as a typed `HttpClient` via `AddHttpClient<IPxApiClient, PxApiClient>`, with built-in request logging removed because URL paths contain caller-supplied database/table IDs
+- Registers Application Insights only when configured and disables automatic dependency tracking to avoid exporting caller-supplied IDs or search values in PX API URLs; SDK request telemetry and application logs remain separate
 - Validates `PxApi:TimeoutSeconds` and `PxApi:SearchTimeoutSeconds` (greater than 0, at most 300) and the optional `PxApi:MaxConnectionsPerServer` (at least 1 when set) at application creation
 - Configures one long-lived `SocketsHttpHandler` for the PX API client:
   - Optional `MaxConnectionsPerServer` from configuration; when set, excess requests wait for a pooled connection instead of opening new ones (for hosts with a limited outbound connection or port budget). When omitted, connections are not limited (.NET default).
@@ -82,6 +83,7 @@ PxMCP/
 | Package                           | Version | Purpose                            |
 | --------------------------------- | ------- | ---------------------------------- |
 | `ModelContextProtocol.AspNetCore` | 1.2.0   | MCP server SDK with HTTP transport |
+| `Microsoft.ApplicationInsights.AspNetCore` | 3.1.2 | Optional Application Insights logging and request telemetry |
 
 ### Data Flow
 

@@ -4,7 +4,7 @@
 
 An MCP (Model Context Protocol) server that exposes statistical data from a PX API as tools for LLM agents. Built with .NET 10 and the `ModelContextProtocol.AspNetCore` SDK.
 
-The application version is **0.1.0**, defined by the `Version` property in
+The application version is **0.1.1**, defined by the `Version` property in
 [`PxMCP.csproj`](../PxMCP/PxMCP.csproj).
 
 ## Compatibility
@@ -113,7 +113,14 @@ Each tool call makes at most one PX API request at a time, so `MaxConcurrentRequ
 
 ## Logging
 
-The PX API typed client disables built-in `HttpClient` request logging: .NET redacts query strings by default, but URL paths still contain caller-supplied database/table IDs. This removes its automatic request/response timing logs, not tool error responses or health-check error logs.
+Application Insights is optional. Set `APPLICATIONINSIGHTS_CONNECTION_STRING` or `ApplicationInsights:ConnectionString` (environment variable takes precedence); `ApplicationInsights:Enabled=false` disables it.
+
+- Log level: `Logging:OpenTelemetry:LogLevel:Default` (environment variable `Logging__OpenTelemetry__LogLevel__Default`), default `Information`.
+- Trace sampling: `ApplicationInsights:SamplingRatio`, default `1.0`. Logs are sampled with traces only when `ApplicationInsights:EnableTraceBasedLogsSampler=true` (default `false`).
+
+The PX API typed client disables built-in `HttpClient` request logging. This removes those automatic request/response timing logs, not tool error responses or health-check error logs. Application Insights automatic dependency tracking is disabled in PxMCP to avoid exporting outbound PX API URLs containing caller-supplied database/table IDs or search values.
+
+This only disables automatic outbound dependency events. Application Insights request telemetry and application `ILogger` events remain enabled when Application Insights is configured; `HttpClient` logger removal is a separate setting.
 
 Keep production logging at Information or higher and restrict access to diagnostic logs. SDK Trace logging can include protocol payloads in some transport paths; exception chains retained for diagnostics can also contain upstream details. The binding filter's sanitized warnings are not a global redaction guarantee. Review any added HTTP logging middleware, telemetry exporters, or reverse-proxy logging separately.
 
