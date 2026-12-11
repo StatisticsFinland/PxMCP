@@ -4,7 +4,7 @@
 
 An MCP (Model Context Protocol) server that exposes statistical data from a PX API as tools for LLM agents. Built with .NET 10 and the `ModelContextProtocol.AspNetCore` SDK.
 
-The application version is **0.1.0**, defined by the `Version` property in
+The application version is **0.1.1**, defined by the `Version` property in
 [`PxMCP.csproj`](../PxMCP/PxMCP.csproj).
 
 ## Compatibility

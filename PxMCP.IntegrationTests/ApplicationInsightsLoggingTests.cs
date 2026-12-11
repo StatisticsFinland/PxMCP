@@ -64,6 +64,26 @@ public sealed class ApplicationInsightsLoggingTests
     }
 
     [Test]
+    public async Task ApplicationInsights_UsesConfiguredSamplingSettings()
+    {
+        CaptureProcessor processor = new();
+        await using WebApplication app = CreateTelemetryApplication(processor, new()
+        {
+            ["ApplicationInsights:SamplingRatio"] = "0.25",
+            ["ApplicationInsights:EnableTraceBasedLogsSampler"] = "true"
+        });
+
+        ApplicationInsightsServiceOptions options =
+            app.Services.GetRequiredService<IOptions<ApplicationInsightsServiceOptions>>().Value;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(options.SamplingRatio, Is.EqualTo(0.25f));
+            Assert.That(options.EnableTraceBasedLogsSampler, Is.True);
+        }
+    }
+
+    [Test]
     public async Task ApplicationInsights_DoesNotRegisterProviderWithoutConnectionString()
     {
         CaptureProcessor processor = new();
@@ -89,6 +109,58 @@ public sealed class ApplicationInsightsLoggingTests
         ILoggerProvider[] providers = app.Services.GetServices<ILoggerProvider>().ToArray();
 
         Assert.That(providers.OfType<OpenTelemetryLoggerProvider>(), Is.Empty);
+    }
+
+    [Test]
+    public void ApplicationInsightsConfig_EnvironmentConnectionStringOverridesConfiguration()
+    {
+        string environmentVariableName = "TEST_AI_" + Guid.NewGuid().ToString("N");
+        string? previousValue = Environment.GetEnvironmentVariable(environmentVariableName);
+        const string environmentConnectionString = "environment-connection-string";
+
+        try
+        {
+            Environment.SetEnvironmentVariable(environmentVariableName, environmentConnectionString);
+            IConfigurationRoot configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ApplicationInsights:ConnectionString"] = "configured-connection-string"
+                })
+                .Build();
+
+            ApplicationInsightsConfig settings = new(
+                configuration.GetSection(ApplicationInsightsConfig.SectionName),
+                environmentVariableName);
+
+            Assert.That(settings.ConnectionString, Is.EqualTo(environmentConnectionString));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(environmentVariableName, previousValue);
+        }
+    }
+
+    [TestCase("0", 0f)]
+    [TestCase("0.25", 0.25f)]
+    [TestCase("1", 1f)]
+    [TestCase("-0.1", 1f)]
+    [TestCase("1.1", 1f)]
+    [TestCase("NaN", 1f)]
+    [TestCase("Infinity", 1f)]
+    public void ApplicationInsightsConfig_ValidatesSamplingRatio(string ratio, float expectedRatio)
+    {
+        IConfigurationRoot configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ApplicationInsights:SamplingRatio"] = ratio
+            })
+            .Build();
+
+        ApplicationInsightsConfig settings = new(
+            configuration.GetSection(ApplicationInsightsConfig.SectionName),
+            "TEST_AI_" + Guid.NewGuid().ToString("N"));
+
+        Assert.That(settings.SamplingRatio, Is.EqualTo(expectedRatio));
     }
 
     private static WebApplication CreateTelemetryApplication(
