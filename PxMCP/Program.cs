@@ -168,6 +168,7 @@ public class Program
             options.ConnectionString = configuration.ConnectionString;
             options.SamplingRatio = configuration.SamplingRatio;
             options.EnableTraceBasedLogsSampler = configuration.EnableTraceBasedLogsSampler;
+            options.EnableDependencyTrackingTelemetryModule = false;
         });
         logging.Services.Configure<OpenTelemetryLoggerOptions>(options => options.IncludeScopes = true);
         logging.Services.Configure<LoggerFilterOptions>(options =>

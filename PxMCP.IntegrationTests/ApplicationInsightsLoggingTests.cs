@@ -2,9 +2,11 @@ using System.Net;
 using Azure.Core.Pipeline;
 using Azure.Monitor.OpenTelemetry.Exporter;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.ApplicationInsights.AspNetCore.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
@@ -35,7 +37,8 @@ public sealed class ApplicationInsightsLoggingTests
     [TestCase("Trace", 3)]
     [TestCase("Information", 2)]
     [TestCase("Warning", 1)]
-    public async Task ApplicationInsights_RegistersProviderAndUsesConfiguredLogLevel(string minimumLevel, int expectedCount)
+    public async Task ApplicationInsights_UsesConfiguredLogLevelAndDisablesDependencyTracking(
+        string minimumLevel, int expectedCount)
     {
         CaptureProcessor processor = new();
         await using WebApplication app = CreateTelemetryApplication(processor, new()
@@ -44,6 +47,8 @@ public sealed class ApplicationInsightsLoggingTests
         });
 
         ILoggerProvider[] providers = app.Services.GetServices<ILoggerProvider>().ToArray();
+        ApplicationInsightsServiceOptions applicationInsightsOptions =
+            app.Services.GetRequiredService<IOptions<ApplicationInsightsServiceOptions>>().Value;
         ILogger logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ApplicationInsightsLoggingTests");
         logger.LogTrace("Trace test event.");
         logger.LogInformation("Information test event.");
@@ -54,6 +59,7 @@ public sealed class ApplicationInsightsLoggingTests
             Assert.That(providers.OfType<OpenTelemetryLoggerProvider>().ToArray(), Has.Length.EqualTo(1));
             Assert.That(processor.Levels, Has.Count.EqualTo(expectedCount));
             Assert.That(processor.Levels, Does.Contain(LogLevel.Warning));
+            Assert.That(applicationInsightsOptions.EnableDependencyTrackingTelemetryModule, Is.False);
         }
     }
 
