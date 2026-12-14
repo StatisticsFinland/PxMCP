@@ -18,6 +18,7 @@ PxMCP.slnx
 `Program.cs` — configures DI, HTTP client, and MCP server:
 
 - Binds `PxApiOptions` from the `"PxApi"` config section
+- Registers the Microsoft OpenTelemetry distro with Azure Monitor export only when a connection string is configured and `AzureMonitor:Enabled` is true (default). Collects incoming ASP.NET Core requests, metrics and `ILogger` logs with scopes; outbound HTTP and unrelated library instrumentation are disabled to avoid exporting caller-controlled PX API URLs. Trace sampling is disabled and logs are independent of trace sampling.
 - Validates `PxApi:BaseUrl` at application creation; it must be an absolute HTTP(S) URL without user information, query, or fragment
 - Binds `McpSecurityOptions` from the `"McpSecurity"` section into an immutable `McpRequestPolicy` singleton; invalid hosts or origins fail at application creation
 - Registers `PxApiClient` as a typed `HttpClient` via `AddHttpClient<IPxApiClient, PxApiClient>`, with built-in request logging removed because URL paths contain caller-supplied database/table IDs
@@ -82,6 +83,7 @@ PxMCP/
 | Package                           | Version | Purpose                            |
 | --------------------------------- | ------- | ---------------------------------- |
 | `ModelContextProtocol.AspNetCore` | 1.2.0   | MCP server SDK with HTTP transport |
+| `Microsoft.OpenTelemetry` | 1.2.0 | Optional OpenTelemetry collection and Azure Monitor export |
 
 ### Data Flow
 

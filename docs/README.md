@@ -113,6 +113,11 @@ Each tool call makes at most one PX API request at a time, so `MaxConcurrentRequ
 
 ## Logging
 
+Optional Azure Monitor export uses the Microsoft OpenTelemetry distro. Set `APPLICATIONINSIGHTS_CONNECTION_STRING`
+or `AzureMonitor:ConnectionString` (environment key takes precedence); `AzureMonitor:Enabled=false` disables it.
+Logs follow standard `Logging:LogLevel` settings; provider-specific overrides use `Logging:OpenTelemetry:LogLevel`.
+Traces are not sampled, and logs are independent of trace sampling.
+
 The PX API typed client disables built-in `HttpClient` request logging: .NET redacts query strings by default, but URL paths still contain caller-supplied database/table IDs. This removes its automatic request/response timing logs, not tool error responses or health-check error logs.
 
 Keep production logging at Information or higher and restrict access to diagnostic logs. SDK Trace logging can include protocol payloads in some transport paths; exception chains retained for diagnostics can also contain upstream details. The binding filter's sanitized warnings are not a global redaction guarantee. Review any added HTTP logging middleware, telemetry exporters, or reverse-proxy logging separately.
