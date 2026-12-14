@@ -70,10 +70,3 @@ deployment or live data path works.
 - [ ] Check error presentation and client-specific limitations.
 - [ ] Report results as observations for that client and configuration, not
   general certification.
-
-## Safety and configuration
-
-Use authorized environments and data. Supply endpoint details and credentials
-through approved configuration, not source code. Do not expose protected
-resources to untrusted pull-request code or include secrets or restricted data
-in logs and reports.
