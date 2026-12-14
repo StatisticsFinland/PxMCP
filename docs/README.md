@@ -4,7 +4,7 @@
 
 An MCP (Model Context Protocol) server that exposes statistical data from a PX API as tools for LLM agents. Built with .NET 10 and the `ModelContextProtocol.AspNetCore` SDK.
 
-The application version is **0.1.0**, defined by the `Version` property in
+The application version is **0.1.1**, defined by the `Version` property in
 [`PxMCP.csproj`](../PxMCP/PxMCP.csproj).
 
 ## Compatibility
@@ -112,6 +112,11 @@ Requests that declare a body larger than 1 MB (`Content-Length`) are rejected wi
 Each tool call makes at most one PX API request at a time, so `MaxConcurrentRequests` also bounds concurrent PX API requests from tool calls. `/health` probes call the PX API outside this limit, so allow for them when sizing `PxApi:MaxConnectionsPerServer`. Invalid values stop the application at startup.
 
 ## Logging
+
+Optional Azure Monitor export uses the Microsoft OpenTelemetry distro. Set `APPLICATIONINSIGHTS_CONNECTION_STRING`
+or `AzureMonitor:ConnectionString` (environment key takes precedence); `AzureMonitor:Enabled=false` disables it.
+Logs follow standard `Logging:LogLevel` settings; provider-specific overrides use `Logging:OpenTelemetry:LogLevel`.
+Traces are not sampled, and logs are independent of trace sampling.
 
 The PX API typed client disables built-in `HttpClient` request logging: .NET redacts query strings by default, but URL paths still contain caller-supplied database/table IDs. This removes its automatic request/response timing logs, not tool error responses or health-check error logs.
 

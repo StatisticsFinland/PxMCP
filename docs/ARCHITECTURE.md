@@ -18,6 +18,7 @@ PxMCP.slnx
 `Program.cs` — configures DI, HTTP client, and MCP server:
 
 - Binds `PxApiOptions` from the `"PxApi"` config section
+- Registers the Microsoft OpenTelemetry distro with Azure Monitor export only when a connection string is configured and `AzureMonitor:Enabled` is true (default). Collects incoming ASP.NET Core requests, metrics and `ILogger` logs with scopes; outbound HTTP and unrelated library instrumentation are disabled to avoid exporting caller-controlled PX API URLs. Trace sampling is disabled and logs are independent of trace sampling.
 - Validates `PxApi:BaseUrl` at application creation; it must be an absolute HTTP(S) URL without user information, query, or fragment
 - Binds `McpSecurityOptions` from the `"McpSecurity"` section into an immutable `McpRequestPolicy` singleton; invalid hosts or origins fail at application creation
 - Registers `PxApiClient` as a typed `HttpClient` via `AddHttpClient<IPxApiClient, PxApiClient>`, with built-in request logging removed because URL paths contain caller-supplied database/table IDs
@@ -82,6 +83,7 @@ PxMCP/
 | Package                           | Version | Purpose                            |
 | --------------------------------- | ------- | ---------------------------------- |
 | `ModelContextProtocol.AspNetCore` | 1.2.0   | MCP server SDK with HTTP transport |
+| `Microsoft.OpenTelemetry` | 1.2.0 | Optional OpenTelemetry collection and Azure Monitor export |
 
 ### Data Flow
 
@@ -250,6 +252,8 @@ Outputs every tool's name, description, and full JSON schema as an MCP client se
 ## PxMCP.IntegrationTests (HTTP Application Tests)
 
 Tests the production ASP.NET Core application primarily through ASP.NET Core `TestServer`. The application composition method is shared with production startup; tests configure an in-memory host and replace `IPxApiClient` with a strict Moq mock. These tests exercise dependency injection, HTTP routing, MCP transport, and tool invocation without calling the live PX API.
+
+HTTP fixtures use `TestApplicationBuilder`, which clears inherited configuration sources, applies explicit test settings, and sets `AzureMonitor:Enabled=false`. Telemetry registration tests use a separate builder with cleared configuration sources and inspect service registrations without starting providers.
 
 The project tests `/health`, MCP initialization and tool discovery/invocation at `/mcp`. Keep these distinct from `PxMCP.McpTests`: protocol tests use a stream transport to focus on MCP schemas and binding, while integration tests verify those features through the production HTTP host.
 

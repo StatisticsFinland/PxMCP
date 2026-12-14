@@ -3,7 +3,9 @@ using System.Net;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.OpenTelemetry;
 using ModelContextProtocol;
+using OpenTelemetry.Logs;
 using PxMCP.Configuration;
 using PxMCP.Services;
 
@@ -52,6 +54,8 @@ public class Program
         Action<IServiceCollection>? configureServices = null)
     {
         AppContext.SetSwitch("System.Text.Json.Serialization.RespectNullableAnnotations", true);
+
+        AddTelemetry(builder);
 
         PxApiOptions pxApiOptions = builder.Configuration
             .GetSection(PxApiOptions.SectionName)
@@ -146,6 +150,36 @@ public class Program
         app.MapMcp(McpRequestValidationMiddleware.McpPath).RequireRateLimiting(McpConcurrencyPolicyName);
 
         return app;
+    }
+
+    internal static void AddTelemetry(WebApplicationBuilder builder)
+    {
+        string? connectionString = builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]
+            ?? builder.Configuration["AzureMonitor:ConnectionString"];
+        if (!builder.Configuration.GetValue("AzureMonitor:Enabled", true) ||
+            string.IsNullOrWhiteSpace(connectionString))
+        {
+            return;
+        }
+
+        builder.UseMicrosoftOpenTelemetry(options => ConfigureTelemetry(options, connectionString));
+        builder.Services.Configure<OpenTelemetryLoggerOptions>(options => options.IncludeScopes = true);
+    }
+
+    internal static void ConfigureTelemetry(MicrosoftOpenTelemetryOptions options, string connectionString)
+    {
+        options.Exporters = ExportTarget.AzureMonitor;
+        options.AzureMonitor.ConnectionString = connectionString;
+        options.AzureMonitor.SamplingRatio = 1.0f;
+        options.AzureMonitor.EnableTraceBasedLogsSampler = false;
+        // Outbound URLs contain caller-supplied database/table IDs and search values.
+        options.Instrumentation.EnableHttpClientInstrumentation = false;
+        options.Instrumentation.EnableSqlClientInstrumentation = false;
+        options.Instrumentation.EnableAzureSdkInstrumentation = false;
+        options.Instrumentation.EnableOpenAIInstrumentation = false;
+        options.Instrumentation.EnableSemanticKernelInstrumentation = false;
+        options.Instrumentation.EnableAgentFrameworkInstrumentation = false;
+        options.Instrumentation.EnableAgent365Instrumentation = false;
     }
 
     private static Uri CreatePxApiBaseAddress(string? baseUrl)
