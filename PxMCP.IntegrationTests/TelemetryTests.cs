@@ -35,4 +35,19 @@ public sealed class TelemetryTests
         bool registered = builder.Services.Any(service => service.ServiceType == typeof(ILoggerProvider));
         Assert.That(registered, Is.EqualTo(expectedRegistration));
     }
+
+    [Test]
+    public void TestApplicationBuilder_DisablesTelemetryDespiteEnabledConfiguration()
+    {
+        WebApplicationBuilder builder = TestApplicationBuilder.Create(new()
+        {
+            ["AzureMonitor:Enabled"] = "true",
+            ["APPLICATIONINSIGHTS_CONNECTION_STRING"] = "InstrumentationKey=00000000-0000-0000-0000-000000000001"
+        });
+        builder.Logging.ClearProviders();
+
+        Program.AddTelemetry(builder);
+
+        Assert.That(builder.Services.Any(service => service.ServiceType == typeof(ILoggerProvider)), Is.False);
+    }
 }

@@ -253,6 +253,8 @@ Outputs every tool's name, description, and full JSON schema as an MCP client se
 
 Tests the production ASP.NET Core application primarily through ASP.NET Core `TestServer`. The application composition method is shared with production startup; tests configure an in-memory host and replace `IPxApiClient` with a strict Moq mock. These tests exercise dependency injection, HTTP routing, MCP transport, and tool invocation without calling the live PX API.
 
+HTTP fixtures use `TestApplicationBuilder`, which clears inherited configuration sources, applies explicit test settings, and sets `AzureMonitor:Enabled=false`. Telemetry registration tests use a separate builder with cleared configuration sources and inspect service registrations without starting providers.
+
 The project tests `/health`, MCP initialization and tool discovery/invocation at `/mcp`. Keep these distinct from `PxMCP.McpTests`: protocol tests use a stream transport to focus on MCP schemas and binding, while integration tests verify those features through the production HTTP host.
 
 HTTP request-abort tests cancel the client's active POST through `TestServer` and verify cancellation reaches upstream data retrieval, the metadata stage of filtered queries, and the size-limit HEAD stage of query validation. A canceled metadata stage does not start a data request. These are in-process host checks, not validation of a deployed reverse proxy or real network disconnect.
