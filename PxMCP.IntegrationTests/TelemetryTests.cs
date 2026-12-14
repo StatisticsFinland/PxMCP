@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.OpenTelemetry;
 
 namespace PxMCP.IntegrationTests;
 
@@ -10,6 +11,16 @@ namespace PxMCP.IntegrationTests;
 [TestFixture]
 public sealed class TelemetryTests
 {
+    [Test]
+    public void Telemetry_DisablesHttpClientInstrumentation()
+    {
+        MicrosoftOpenTelemetryOptions options = new();
+
+        Program.ConfigureTelemetry(options, "InstrumentationKey=00000000-0000-0000-0000-000000000001");
+
+        Assert.That(options.Instrumentation.EnableHttpClientInstrumentation, Is.False);
+    }
+
     [TestCase(true, true, true)]
     [TestCase(true, false, false)]
     [TestCase(false, true, false)]

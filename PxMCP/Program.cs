@@ -162,22 +162,24 @@ public class Program
             return;
         }
 
-        builder.UseMicrosoftOpenTelemetry(options =>
-        {
-            options.Exporters = ExportTarget.AzureMonitor;
-            options.AzureMonitor.ConnectionString = connectionString;
-            options.AzureMonitor.SamplingRatio = 1.0f;
-            options.AzureMonitor.EnableTraceBasedLogsSampler = false;
-            // Outbound URLs contain caller-supplied database/table IDs and search values.
-            options.Instrumentation.EnableHttpClientInstrumentation = false;
-            options.Instrumentation.EnableSqlClientInstrumentation = false;
-            options.Instrumentation.EnableAzureSdkInstrumentation = false;
-            options.Instrumentation.EnableOpenAIInstrumentation = false;
-            options.Instrumentation.EnableSemanticKernelInstrumentation = false;
-            options.Instrumentation.EnableAgentFrameworkInstrumentation = false;
-            options.Instrumentation.EnableAgent365Instrumentation = false;
-        });
+        builder.UseMicrosoftOpenTelemetry(options => ConfigureTelemetry(options, connectionString));
         builder.Services.Configure<OpenTelemetryLoggerOptions>(options => options.IncludeScopes = true);
+    }
+
+    internal static void ConfigureTelemetry(MicrosoftOpenTelemetryOptions options, string connectionString)
+    {
+        options.Exporters = ExportTarget.AzureMonitor;
+        options.AzureMonitor.ConnectionString = connectionString;
+        options.AzureMonitor.SamplingRatio = 1.0f;
+        options.AzureMonitor.EnableTraceBasedLogsSampler = false;
+        // Outbound URLs contain caller-supplied database/table IDs and search values.
+        options.Instrumentation.EnableHttpClientInstrumentation = false;
+        options.Instrumentation.EnableSqlClientInstrumentation = false;
+        options.Instrumentation.EnableAzureSdkInstrumentation = false;
+        options.Instrumentation.EnableOpenAIInstrumentation = false;
+        options.Instrumentation.EnableSemanticKernelInstrumentation = false;
+        options.Instrumentation.EnableAgentFrameworkInstrumentation = false;
+        options.Instrumentation.EnableAgent365Instrumentation = false;
     }
 
     private static Uri CreatePxApiBaseAddress(string? baseUrl)
