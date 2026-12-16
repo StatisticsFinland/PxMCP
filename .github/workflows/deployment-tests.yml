@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   deployment-tests:
+    if: ${{ github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-latest
     environment: dev
     timeout-minutes: 15
