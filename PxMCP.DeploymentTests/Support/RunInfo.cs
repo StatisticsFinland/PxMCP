@@ -47,6 +47,11 @@ internal static class RunInfo
             return "(invalid PXAPI_BASE_URL)";
 
         // Only scheme, host, port and path are written so that credentials or query strings cannot leak.
-        return uri.GetLeftPart(UriPartial.Path);
+        UriBuilder safeUri = new(uri)
+        {
+            UserName = string.Empty,
+            Password = string.Empty
+        };
+        return safeUri.Uri.GetLeftPart(UriPartial.Path);
     }
 }
