@@ -27,7 +27,8 @@ internal static class RunInfo
     }
 
     /// <summary>
-    /// Writes the target kind, server name and version, PX API address and UTC timestamp to <see cref="TestContext.Progress"/>.
+    /// Writes the target kind, server name and version, the PX API address used by the tests for comparison
+    /// (<c>PXAPI_BASE_URL</c>, not the deployed server's configuration) and UTC timestamp to <see cref="TestContext.Progress"/>.
     /// </summary>
     /// <param name="isLocalTarget">Whether the target endpoint is a loopback address.</param>
     /// <param name="serverInfo">The server information returned by <c>initialize</c>.</param>
@@ -38,7 +39,7 @@ internal static class RunInfo
 
         TestContext.Progress.WriteLine(
             $"T1b run: target={targetKind}, server={serverInfo.Name} {serverInfo.Version}, " +
-            $"pxApi={DescribePxApiBaseUrl()}, timestampUtc={timestamp}");
+            $"comparisonPxApi={DescribePxApiBaseUrl()}, timestampUtc={timestamp}");
     }
 
     private static string DescribePxApiBaseUrl()
