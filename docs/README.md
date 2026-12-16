@@ -175,6 +175,9 @@ dotnet test PxMCP.Tests
 
 # MCP protocol tests (in-process server+client)
 dotnet test PxMCP.McpTests
+
+# Deployment tests (out-of-process, against a running PxMCP; skipped when PXMCP_ENDPOINT is not set)
+PXMCP_ENDPOINT=<mcp-endpoint> PXMCP_HEALTH_URL=<health-url> dotnet test PxMCP.DeploymentTests
 ```
 
 ## Projects
@@ -185,3 +188,4 @@ dotnet test PxMCP.McpTests
 | `PxMCP.Tests`    | Unit tests (tool logic, API client)                           |
 | `PxMCP.McpTests` | MCP protocol tests (schema validation, end-to-end tool calls) |
 | `PxMCP.IntegrationTests` | HTTP application tests with a mocked PX API             |
+| `PxMCP.DeploymentTests` | Deployment tests against a running PxMCP (real data, no mocks); run by `deployment-tests.yml` |
