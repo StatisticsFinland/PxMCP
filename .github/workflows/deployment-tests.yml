@@ -1,0 +1,92 @@
+name: PxMCP Deployment Tests
+
+# T1b deployment tests: out-of-process tests against the deployed PxMCP given in PXMCP_ENDPOINT.
+# The workflow only runs the test project; it never starts PxMCP on the runner.
+on:
+  workflow_dispatch:
+  # Enable after the lastUpdated fix is deployed; frequency to be decided by the team.
+  # schedule:
+  #   - cron: '0 5 * * 1'
+
+# CI environment variable set to false to prevent warnings to cause the pipeline to fail
+env:
+  CI: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployment-tests
+  cancel-in-progress: false
+
+jobs:
+  deployment-tests:
+    runs-on: ubuntu-latest
+    environment: dev-deployment
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.x'
+
+      - name: Check configuration
+        env:
+          PXMCP_ENDPOINT: ${{ secrets.PXMCP_ENDPOINT }}
+          PXMCP_HEALTH_URL: ${{ secrets.PXMCP_HEALTH_URL }}
+        run: |
+          missing=0
+          if [ -z "$PXMCP_ENDPOINT" ]; then
+            echo "::error::PXMCP_ENDPOINT is not set in the environment; tests would be skipped."
+            missing=1
+          fi
+          if [ -z "$PXMCP_HEALTH_URL" ]; then
+            echo "::error::PXMCP_HEALTH_URL is not set in the environment; the health test would be skipped."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Check deployment reachability
+        env:
+          PXMCP_ENDPOINT: ${{ secrets.PXMCP_ENDPOINT }}
+        run: |
+          body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"PxMCP.DeploymentTests.Reachability","version":"1.0"}}}'
+          curl_exit=0
+          status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+            -X POST \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            --data "$body" \
+            "$PXMCP_ENDPOINT") || curl_exit=$?
+          if [ "$status" != "200" ]; then
+            echo "::error::deployment not reachable from runner (HTTP ${status:-000}, curl exit $curl_exit)"
+            exit 1
+          fi
+          echo "Deployment reachable from runner (HTTP 200)."
+
+      - name: Install dependencies
+        run: dotnet restore PxMCP.DeploymentTests
+
+      - name: Build
+        run: dotnet build PxMCP.DeploymentTests --no-restore --configuration Debug
+
+      - name: Run deployment tests
+        env:
+          PXMCP_ENDPOINT: ${{ secrets.PXMCP_ENDPOINT }}
+          PXMCP_HEALTH_URL: ${{ secrets.PXMCP_HEALTH_URL }}
+        run: >
+          dotnet test PxMCP.DeploymentTests --no-build --no-restore --configuration Debug
+          --logger trx
+          --logger "console;verbosity=normal"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: deployment-test-results
+          path: TestResults/**/*.trx
+          retention-days: 14
