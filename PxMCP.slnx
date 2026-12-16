@@ -2,5 +2,6 @@
   <Project Path="PxMCP.McpTests/PxMCP.McpTests.csproj" />
   <Project Path="PxMCP.Tests/PxMCP.Tests.csproj" />
   <Project Path="PxMCP.IntegrationTests/PxMCP.IntegrationTests.csproj" />
+  <Project Path="PxMCP.DeploymentTests/PxMCP.DeploymentTests.csproj" />
   <Project Path="PxMCP/PxMCP.csproj" />
 </Solution>
