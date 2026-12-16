@@ -38,7 +38,10 @@ These are checks against an MCP endpoint from outside the server process.
 The repository's in-process and mocked tests do not establish that a
 deployment or live data path works.
 
-- [ ] Configure an authorized endpoint and record the service version.
+- [x] Configure an authorized endpoint and record the service version
+  ([endpoint tests](../PxMCP.DeploymentTests/EndpointTests.cs),
+  [deployment test workflow](../.github/workflows/deployment-tests.yml)).
+  Check the relevant run separately to determine whether it passed.
 - [ ] Initialize MCP; check capabilities and `tools/list`.
 - [ ] Check database and table discovery, including pagination and invalid input.
 - [ ] Check search: language, scope, pagination and empty results.
