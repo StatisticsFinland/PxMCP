@@ -287,7 +287,9 @@ PxMCP.DeploymentTests/
 ├── DeploymentFixture.cs    # Endpoint configuration, lazy MCP client, health URL, ignore when not configured
 ├── EndpointTests.cs        # Health check and run details
 ├── ProtocolTests.cs        # MCP initialization, capabilities, tool discovery and output schema parsing
+├── DiscoveryTests.cs       # Database and table discovery, paging and input validation
 └── Support/
+    ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
     └── RunInfo.cs          # Writes target kind, server version, comparison PX API URL and timestamp
 ```
 
