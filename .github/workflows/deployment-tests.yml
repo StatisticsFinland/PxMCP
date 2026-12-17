@@ -62,7 +62,7 @@ jobs:
             -H 'Accept: application/json, text/event-stream' \
             --data "$body" \
             "$PXMCP_ENDPOINT") || curl_exit=$?
-          if [ "$status" != "200" ]; then
+          if [ "$curl_exit" -ne 0 ] || [ "$status" != "200" ]; then
             echo "::error::deployment not reachable from runner (HTTP ${status:-000}, curl exit $curl_exit)"
             exit 1
           fi
