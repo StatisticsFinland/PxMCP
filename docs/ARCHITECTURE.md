@@ -286,13 +286,15 @@ Out-of-process T1b tests (see `docs/testing-checklist.md`) that connect to a run
 PxMCP.DeploymentTests/
 ├── DeploymentFixture.cs    # Endpoint configuration, lazy MCP client, health URL, ignore when not configured
 ├── EndpointTests.cs        # Health check and run details
-└── Support/
-    └── RunInfo.cs          # Writes bounded, sanitized server info, comparison PX API URL and timestamp
+├── Support/
+│   └── RunInfo.cs          # Writes bounded, sanitized server info, comparison PX API URL and timestamp
+└── SupportTests/
+    └── RunInfoTests.cs     # Offline tests for sanitizing untrusted server metadata
 ```
 
 | Variable | Purpose |
 | --- | --- |
-| `PXMCP_ENDPOINT` | MCP endpoint of the running PxMCP. When not set, the tests are ignored, so `dotnet test` and `ci.yml` skip them. |
+| `PXMCP_ENDPOINT` | MCP endpoint of the running PxMCP. When not set, endpoint-dependent tests are ignored; offline support tests still run. |
 | `PXMCP_HEALTH_URL` | Health check URL. When not set, it is derived from an endpoint ending in `/mcp`; otherwise the health test is ignored. |
 | `PXAPI_BASE_URL` | PX API the tests compare against. Defaults to `https://api.stat.fi/px/beta`. |
 
