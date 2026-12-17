@@ -1,3 +1,4 @@
+using System.Text;
 using ModelContextProtocol.Protocol;
 
 namespace PxMCP.DeploymentTests.Support;
@@ -13,6 +14,7 @@ internal static class RunInfo
     public const string DefaultPxApiBaseUrl = "https://api.stat.fi/px/beta";
 
     private const string PxApiBaseUrlVariable = "PXAPI_BASE_URL";
+    private const int MaxServerInfoValueLength = 64;
 
     /// <summary>
     /// Gets the PX API base address from <c>PXAPI_BASE_URL</c>, or the default address.
@@ -36,10 +38,41 @@ internal static class RunInfo
     {
         string targetKind = isLocalTarget ? "local" : "remote";
         string timestamp = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        string serverName = SanitizeServerInfoValue(serverInfo.Name);
+        string serverVersion = SanitizeServerInfoValue(serverInfo.Version);
 
         TestContext.Progress.WriteLine(
-            $"T1b run: target={targetKind}, server={serverInfo.Name} {serverInfo.Version}, " +
+            $"T1b run: target={targetKind}, server={serverName} {serverVersion}, " +
             $"comparisonPxApi={DescribePxApiBaseUrl()}, timestampUtc={timestamp}");
+    }
+
+    /// <summary>
+    /// Replaces non-allowlisted characters and truncates untrusted server metadata before writing it to test output.
+    /// </summary>
+    /// <param name="value">The server-provided name or version.</param>
+    /// <returns>A bounded ASCII value safe for a single log line.</returns>
+    internal static string SanitizeServerInfoValue(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return "(empty)";
+
+        int length = Math.Min(value.Length, MaxServerInfoValueLength);
+        bool truncated = value.Length > MaxServerInfoValueLength;
+        StringBuilder sanitized = new(length + (truncated ? 3 : 0));
+        for (int index = 0; index < length; index++)
+        {
+            char character = value[index];
+            bool isAllowed = character is >= 'A' and <= 'Z'
+                or >= 'a' and <= 'z'
+                or >= '0' and <= '9'
+                or '.' or '_' or '+' or '-';
+            sanitized.Append(isAllowed ? character : '_');
+        }
+
+        if (truncated)
+            sanitized.Append("...");
+
+        return sanitized.ToString();
     }
 
     private static string DescribePxApiBaseUrl()

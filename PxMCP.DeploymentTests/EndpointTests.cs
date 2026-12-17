@@ -27,7 +27,7 @@ public class EndpointTests : DeploymentFixture
         using (Assert.EnterMultipleScope())
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(body, Is.EqualTo("Healthy"));
+            Assert.That(body == "Healthy", Is.True, "Health endpoint did not return Healthy.");
         }
     }
 

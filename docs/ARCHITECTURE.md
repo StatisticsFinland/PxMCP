@@ -287,7 +287,7 @@ PxMCP.DeploymentTests/
 ├── DeploymentFixture.cs    # Endpoint configuration, lazy MCP client, health URL, ignore when not configured
 ├── EndpointTests.cs        # Health check and run details
 └── Support/
-    └── RunInfo.cs          # Writes target kind, server version, comparison PX API URL and timestamp
+    └── RunInfo.cs          # Writes bounded, sanitized server info, comparison PX API URL and timestamp
 ```
 
 | Variable | Purpose |
