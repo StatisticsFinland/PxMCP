@@ -286,6 +286,7 @@ Out-of-process T1b tests (see `docs/testing-checklist.md`) that connect to a run
 PxMCP.DeploymentTests/
 ├── DeploymentFixture.cs    # Endpoint configuration, lazy MCP client, health URL, ignore when not configured
 ├── EndpointTests.cs        # Health check and run details
+├── ProtocolTests.cs        # MCP initialization, capabilities, tool discovery and output schema parsing
 └── Support/
     └── RunInfo.cs          # Writes target kind, server version, comparison PX API URL and timestamp
 ```
