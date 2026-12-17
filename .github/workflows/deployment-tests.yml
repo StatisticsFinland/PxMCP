@@ -4,6 +4,8 @@ name: PxMCP Deployment Tests
 # The workflow only runs the test project; it never starts PxMCP on the runner.
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/t1b-step-2] # TEMPORARY: test run before merge, remove before PR
   # Enable after the lastUpdated fix is deployed; frequency to be decided by the team.
   # schedule:
   #   - cron: '0 5 * * 1'
@@ -21,7 +23,8 @@ concurrency:
 
 jobs:
   deployment-tests:
-    if: ${{ github.ref == 'refs/heads/dev' }}
+    # TEMPORARY: restore the dev-only condition before PR.
+    if: ${{ github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/t1b-step-2' }}
     runs-on: ubuntu-latest
     environment: dev
     timeout-minutes: 15
