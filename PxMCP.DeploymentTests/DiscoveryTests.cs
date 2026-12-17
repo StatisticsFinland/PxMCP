@@ -24,7 +24,7 @@ public class DiscoveryTests : DeploymentFixture
         {
             ["lang"] = "en"
         });
-        SchemaAssert.MatchesOutputSchema(tool, result);
+        SchemaAssert.MatchesOutputSchema(tool.ProtocolTool, result);
 
         JsonElement database = GetDatabase(result.StructuredContent!.Value, "StatFin");
         int tableCount = database.GetProperty("tableCount").GetInt32();
@@ -54,7 +54,7 @@ public class DiscoveryTests : DeploymentFixture
             ["page"] = 1,
             ["pageSize"] = 5
         });
-        SchemaAssert.MatchesOutputSchema(tool, result);
+        SchemaAssert.MatchesOutputSchema(tool.ProtocolTool, result);
 
         AssertPagedTables(result, 5);
     }
@@ -73,7 +73,7 @@ public class DiscoveryTests : DeploymentFixture
             ["page"] = 1,
             ["pageSize"] = 5
         });
-        SchemaAssert.MatchesOutputSchema(tool, firstPage);
+        SchemaAssert.MatchesOutputSchema(tool.ProtocolTool, firstPage);
         AssertPagedTables(firstPage, 5);
 
         CallToolResult secondPage = await client.CallToolAsync("list_tables", new Dictionary<string, object?>
@@ -82,7 +82,7 @@ public class DiscoveryTests : DeploymentFixture
             ["page"] = 2,
             ["pageSize"] = 5
         });
-        SchemaAssert.MatchesOutputSchema(tool, secondPage);
+        SchemaAssert.MatchesOutputSchema(tool.ProtocolTool, secondPage);
         AssertPagedTables(secondPage, 5);
 
         HashSet<string> firstPageIds = GetTableIds(firstPage.StructuredContent!.Value);
@@ -104,7 +104,7 @@ public class DiscoveryTests : DeploymentFixture
             ["database"] = "StatFin",
             ["page"] = 99999
         });
-        SchemaAssert.MatchesOutputSchema(tool, result);
+        SchemaAssert.MatchesOutputSchema(tool.ProtocolTool, result);
 
         Assert.That(result.StructuredContent!.Value.GetProperty("tables").GetArrayLength(), Is.Zero);
     }
@@ -168,7 +168,7 @@ public class DiscoveryTests : DeploymentFixture
         {
             ["lang"] = "sv"
         });
-        SchemaAssert.MatchesOutputSchema(tool, result);
+        SchemaAssert.MatchesOutputSchema(tool.ProtocolTool, result);
 
         Assert.That(GetDatabase(result.StructuredContent!.Value, "StatFin").GetProperty("id").GetString(),
             Is.EqualTo("StatFin"));
