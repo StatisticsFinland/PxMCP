@@ -288,6 +288,7 @@ PxMCP.DeploymentTests/
 ├── EndpointTests.cs        # Health check and run details
 ├── ProtocolTests.cs        # MCP initialization, capabilities, tool discovery and output schema parsing
 ├── DiscoveryTests.cs       # Database and table discovery, paging and input validation
+├── SearchTests.cs          # Search language, scope, database filtering, paging and errors
 ├── Support/
 │   ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
 │   └── RunInfo.cs          # Writes target kind, server version, comparison PX API URL and timestamp
