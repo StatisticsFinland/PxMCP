@@ -291,14 +291,15 @@ PxMCP.DeploymentTests/
 ├── SearchTests.cs          # Search language, scope, database filtering, paging and errors
 ├── Support/
 │   ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
-│   └── RunInfo.cs          # Writes target kind, server version, comparison PX API URL and timestamp
+│   └── RunInfo.cs          # Writes bounded, sanitized server info, comparison PX API URL and timestamp
 └── SupportTests/
-    └── SchemaAssertTests.cs # Offline tests for schema validation and bounded, value-free diagnostics
+    ├── SchemaAssertTests.cs # Offline tests for schema validation and bounded, value-free diagnostics
+    └── RunInfoTests.cs     # Offline tests for sanitizing untrusted server metadata
 ```
 
 | Variable | Purpose |
 | --- | --- |
-| `PXMCP_ENDPOINT` | MCP endpoint of the running PxMCP. When not set, the tests are ignored, so `dotnet test` and `ci.yml` skip them. |
+| `PXMCP_ENDPOINT` | MCP endpoint of the running PxMCP. When not set, endpoint-dependent tests are ignored; offline support tests still run. |
 | `PXMCP_HEALTH_URL` | Health check URL. When not set, it is derived from an endpoint ending in `/mcp`; otherwise the health test is ignored. |
 | `PXAPI_BASE_URL` | PX API the tests compare against. Defaults to `https://api.stat.fi/px/beta`. |
 
