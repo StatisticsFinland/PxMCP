@@ -272,6 +272,8 @@ Identifier-rejection cases delegate to the real API client with a strict HTTP ha
 
 The data-fidelity case delegates its mocked API boundary to a real `PxApiClient` backed by a mocked HTTP handler. It compares an independently written upstream JSON fixture with the MCP response to cover deserialization and serialization together, including zero versus null values, synthetic status codes, dimension order, units, notes, provenance, and extensions. The fixture does not establish the meaning of real upstream status codes or validate live statistics.
 
+`SdkUpgradeBaselineTests` pins client-visible behavior that an MCP SDK upgrade can change, on loopback Kestrel so unhandled exceptions surface as real 500 responses. Baseline cases record current SDK 1.2.0 behavior and must be updated deliberately, with approval, when an upgrade changes them: the `initialize` capabilities (`logging` and `tools.listChanged`); `server/discover` with `MCP-Protocol-Version: 2026-07-28` rejected as 400/-32000 `application/json; charset=utf-8`; malformed or truncated JSON returning an empty 500; invalid UTF-8 in a string argument dispatched with replacement characters; alternate-cased `Name`/`Arguments` protocol fields dispatched; and SDK spans and metrics under `Experimental.ModelContextProtocol`. Invariant cases must keep passing: malformed bodies do not echo caller input in the response or logs and release their concurrency slot; optional null members are omitted while documented explicit nulls (`source`, `updated`) stay null in both `structuredContent` and the text block; and SDK span tags never contain tool argument values.
+
 Run with:
 
 ```bash
