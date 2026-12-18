@@ -8,6 +8,7 @@ PxMCP.slnx
 ├── PxMCP.Tests/            # Unit tests (NUnit + Moq)
 ├── PxMCP.McpTests/         # MCP protocol-level tests with in-process stream transport
 ├── PxMCP.IntegrationTests/ # HTTP application integration tests with mocked PX API
+├── PxMCP.DeploymentTests/  # Out-of-process tests against a running PxMCP (real data, no mocks)
 └── PxMCP.Inspector/        # MCP Inspector (Node.js dev tool)
 ```
 
@@ -275,6 +276,36 @@ Run with:
 
 ```bash
 dotnet test PxMCP.IntegrationTests
+```
+
+## PxMCP.DeploymentTests (Deployment Tests)
+
+Out-of-process T1b tests (see `docs/testing-checklist.md`) that connect to a running PxMCP over Streamable HTTP with the `ModelContextProtocol.Core` client. They use real data and no mocks, and have no project reference to `PxMCP`. This project is the deliberate exception to the mocking rule that applies to the other test projects.
+
+```
+PxMCP.DeploymentTests/
+├── DeploymentFixture.cs    # Endpoint configuration, lazy MCP client, health URL, ignore when not configured
+├── EndpointTests.cs        # Health check and run details
+├── Support/
+│   └── RunInfo.cs          # Writes bounded, sanitized server info, comparison PX API URL and timestamp
+└── SupportTests/
+    └── RunInfoTests.cs     # Offline tests for sanitizing untrusted server metadata
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `PXMCP_ENDPOINT` | MCP endpoint of the running PxMCP. When not set, endpoint-dependent tests are ignored; offline support tests still run. |
+| `PXMCP_HEALTH_URL` | Health check URL. When not set, it is derived from an endpoint ending in `/mcp`; otherwise the health test is ignored. |
+| `PXAPI_BASE_URL` | PX API the tests compare against. Defaults to `https://api.stat.fi/px/beta`. |
+
+The endpoint address is never written to test output, assertion messages or artifacts; connection failures report only the exception type and HTTP status code.
+
+`.github/workflows/deployment-tests.yml` runs the project against the deployed environment. It is started manually (`workflow_dispatch`) on `dev` only, takes `PXMCP_ENDPOINT` and `PXMCP_HEALTH_URL` from the `dev` environment secrets, checks configuration and reachability, and uploads TRX results. It never starts PxMCP on the runner.
+
+Run with:
+
+```bash
+PXMCP_ENDPOINT=<mcp-endpoint> PXMCP_HEALTH_URL=<health-url> dotnet test PxMCP.DeploymentTests
 ```
 
 ## PxMCP.Inspector (Dev Tool)
