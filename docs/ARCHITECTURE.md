@@ -286,9 +286,14 @@ Out-of-process T1b tests (see `docs/testing-checklist.md`) that connect to a run
 PxMCP.DeploymentTests/
 ├── DeploymentFixture.cs    # Endpoint configuration, lazy MCP client, health URL, ignore when not configured
 ├── EndpointTests.cs        # Health check and run details
+├── ProtocolTests.cs        # MCP initialization, capabilities, tool discovery and output schema parsing
+├── DiscoveryTests.cs       # Database and table discovery, paging and input validation
+├── SearchTests.cs          # Search language, scope, database filtering, paging and errors
 ├── Support/
+│   ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
 │   └── RunInfo.cs          # Writes bounded, sanitized server info, comparison PX API URL and timestamp
 └── SupportTests/
+    ├── SchemaAssertTests.cs # Offline tests for schema validation and bounded, value-free diagnostics
     └── RunInfoTests.cs     # Offline tests for sanitizing untrusted server metadata
 ```
 
@@ -299,6 +304,8 @@ PxMCP.DeploymentTests/
 | `PXAPI_BASE_URL` | PX API the tests compare against. Defaults to `https://api.stat.fi/px/beta`. |
 
 The endpoint address is never written to test output, assertion messages or artifacts; connection failures report only the exception type and HTTP status code.
+
+Schema validation failures report up to ten JSON instance paths and failing schema keywords, with the expected format for format errors. Each diagnostic is limited to 300 characters plus a truncation marker. Response values, raw validator error messages, and schema URLs are not included. The `T1b-Support` tests run without endpoint configuration or network access.
 
 `.github/workflows/deployment-tests.yml` runs the project against the deployed environment. It is started manually (`workflow_dispatch`) on `dev` only, takes `PXMCP_ENDPOINT` and `PXMCP_HEALTH_URL` from the `dev` environment secrets, checks configuration and reachability, and uploads TRX results. It never starts PxMCP on the runner.
 

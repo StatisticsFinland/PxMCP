@@ -42,9 +42,12 @@ deployment or live data path works.
   ([endpoint tests](../PxMCP.DeploymentTests/EndpointTests.cs),
   [deployment test workflow](../.github/workflows/deployment-tests.yml)).
   Check the relevant run separately to determine whether it passed.
-- [ ] Initialize MCP; check capabilities and `tools/list`.
-- [ ] Check database and table discovery, including pagination and invalid input.
-- [ ] Check search: language, scope, pagination and empty results.
+- [x] Initialize MCP; check capabilities and `tools/list`
+  ([protocol tests](../PxMCP.DeploymentTests/ProtocolTests.cs)).
+- [x] Check database and table discovery, including pagination and invalid input
+  ([discovery tests](../PxMCP.DeploymentTests/DiscoveryTests.cs)).
+- [x] Check search: language, scope, pagination and empty results
+  ([search tests](../PxMCP.DeploymentTests/SearchTests.cs)).
 - [ ] Check head metadata, dimension values and table metadata.
 - [ ] Check query validation: valid filters, invalid selections and size limits.
 - [ ] Check data retrieval, missing values and error handling.
