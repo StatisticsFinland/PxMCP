@@ -83,7 +83,7 @@ PxMCP/
 
 | Package                           | Version | Purpose                            |
 | --------------------------------- | ------- | ---------------------------------- |
-| `ModelContextProtocol.AspNetCore` | 1.2.0   | MCP server SDK with HTTP transport |
+| `ModelContextProtocol.AspNetCore` | 2.5.0   | MCP server SDK with HTTP transport |
 | `Microsoft.OpenTelemetry` | 1.2.0 | Optional OpenTelemetry collection and Azure Monitor export |
 
 ### Data Flow
@@ -272,13 +272,17 @@ Identifier-rejection cases delegate to the real API client with a strict HTTP ha
 
 The data-fidelity case delegates its mocked API boundary to a real `PxApiClient` backed by a mocked HTTP handler. It compares an independently written upstream JSON fixture with the MCP response to cover deserialization and serialization together, including zero versus null values, synthetic status codes, dimension order, units, notes, provenance, and extensions. The fixture does not establish the meaning of real upstream status codes or validate live statistics.
 
-`SdkUpgradeBaselineTests` pins client-visible behavior that an MCP SDK upgrade can change, on loopback Kestrel so unhandled exceptions surface as real 500 responses. Baseline cases record current SDK 1.2.0 behavior and must be updated deliberately, with approval, when an upgrade changes them: the `initialize` capabilities (`logging` and `tools.listChanged`); `server/discover` with `MCP-Protocol-Version: 2026-07-28` rejected as 400/-32000 `application/json; charset=utf-8`; malformed or truncated JSON returning an empty 500; invalid UTF-8 in a string argument dispatched with replacement characters; alternate-cased `Name`/`Arguments` protocol fields dispatched; and SDK spans and metrics under `Experimental.ModelContextProtocol`. Invariant cases must keep passing: malformed bodies do not echo caller input in the response or logs and release their concurrency slot; optional null members are omitted while documented explicit nulls (`source`, `updated`) stay null in both `structuredContent` and the text block; and SDK span tags never contain tool argument values.
+`SdkUpgradeBaselineTests` pins client-visible behavior that an MCP SDK upgrade can change, on loopback Kestrel so malformed requests exercise the real HTTP transport. The upgrade records the approved 2.5.0 behavior: initialize advertises `logging` without `tools.listChanged`; a valid `server/discover` request returns supported versions and capabilities; malformed JSON returns HTTP 400 with a JSON-RPC error and parser diagnostics; and protocol DTO fields are case-sensitive. It also checks that a default HTTP client can use discovery and a client pinned to `2025-06-18` can use initialize. The tests preserve these invariants: malformed bodies do not echo the caller marker in the response or logs and release their concurrency slot; optional null members are omitted while documented explicit nulls (`source`, `updated`) stay null in both `structuredContent` and the text block; invalid UTF-8 behavior remains pinned; and SDK span tags never contain tool argument values. The initial 1.2.0 assertions remain available in the preceding baseline commit for review.
 
 Run with:
 
 ```bash
 dotnet test PxMCP.IntegrationTests
 ```
+
+### Known SDK 2.5.0 limitation: mis-cased tool parameters
+
+A `tools/call` request that sends `Name` instead of the required `name` is rejected before the tool runs. SDK 2.5.0 returns HTTP 200 with an SSE-framed JSON-RPC `-32603` (Internal error), rather than `-32602` (Invalid params). PxMCP leaves the SDK response unchanged. The regression test requires a JSON-RPC error and no upstream call without pinning the error code. When evaluating SDK patches, check the release notes and replay this case to see whether the SDK now reports invalid parameters.
 
 ## PxMCP.DeploymentTests (Deployment Tests)
 

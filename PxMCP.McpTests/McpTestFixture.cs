@@ -24,7 +24,8 @@ public abstract class McpTestFixture
     protected Mock<IPxApiClient> ApiClientMock { get; private set; } = null!;
     protected JsonSerializerOptions ToolSerializerOptions { get; } = new(McpJsonUtilities.DefaultOptions)
     {
-        AllowOutOfOrderMetadataProperties = true
+        AllowOutOfOrderMetadataProperties = true,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     };
 
     [SetUp]

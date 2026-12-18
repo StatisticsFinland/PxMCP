@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Client;
 using Moq;
 using PxMCP.Models.PxApi;
 using PxMCP.Services;
@@ -20,10 +21,8 @@ using PxMCP.Services;
 namespace PxMCP.IntegrationTests;
 
 /// <summary>
-/// Pins client-visible behavior that the MCP SDK upgrade can change, so the upgrade diff shows every
-/// change explicitly. Tests marked "baseline" record current SDK behavior and are expected to be
-/// updated deliberately when an approved change lands; tests marked "invariant" must keep passing.
-/// Runs on loopback Kestrel because TestServer rethrows unhandled exceptions instead of returning 500.
+/// Pins client-visible behavior across MCP SDK upgrades. The initial 1.2.0 expectations are preserved
+/// in the baseline commit; this suite records approved 2.5.0 behavior and invariants on loopback Kestrel.
 /// </summary>
 [TestFixture]
 public sealed class SdkUpgradeBaselineTests
@@ -78,10 +77,10 @@ public sealed class SdkUpgradeBaselineTests
     }
 
     /// <summary>
-    /// Baseline (review item 2): the 1.2.0 legacy handshake advertises logging and tools.listChanged.
+    /// The 2.5.0 initialize handshake keeps logging but no longer advertises tools.listChanged.
     /// </summary>
     [Test]
-    public async Task Initialize_AdvertisesBaselineCapabilities()
+    public async Task Initialize_AdvertisesCapabilitiesWithoutListChanged()
     {
         using HttpResponseMessage response = await PostMcpAsync(
             """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"baseline","version":"1.0"}}}""");
@@ -94,53 +93,82 @@ public sealed class SdkUpgradeBaselineTests
             Assert.That(
                 JsonNode.DeepEquals(
                     message["result"]!["capabilities"],
-                    JsonNode.Parse("""{"logging":{},"tools":{"listChanged":true}}""")),
+                    JsonNode.Parse("""{"logging":{},"tools":{}}""")),
                 Is.True,
                 $"Capabilities changed: {message["result"]!["capabilities"]!.ToJsonString()}");
         }
     }
 
+    [TestCase(null, TestName = "StreamableHttpClient_DefaultProtocol_UsesServerDiscover")]
+    [TestCase("2025-06-18", TestName = "StreamableHttpClient_PinnedLegacyProtocol_UsesInitialize")]
+    public async Task StreamableHttpClient_ConnectsAndListsTools(string? protocolVersion)
+    {
+        await using HttpClientTransport transport = new(
+            new HttpClientTransportOptions
+            {
+                Endpoint = new Uri(_client.BaseAddress!, "/mcp"),
+                TransportMode = HttpTransportMode.StreamableHttp,
+                Name = "PxMCP.IntegrationTests"
+            },
+            new HttpClient(new SocketsHttpHandler { UseProxy = false }),
+            ownsHttpClient: true);
+        await using McpClient client = await McpClient.CreateAsync(
+            transport,
+            new McpClientOptions { ProtocolVersion = protocolVersion });
+
+        IList<McpClientTool> tools = await client.ListToolsAsync();
+
+        Assert.That(tools, Is.Not.Empty);
+    }
+
     /// <summary>
-    /// Baseline (review items 4 and 5): 1.2.0 rejects the 2026-07-28 protocol header before dispatch,
-    /// which is the response newer clients use to fall back to initialize.
+    /// Verifies the 2026-07-28 discovery request and its response envelope.
     /// </summary>
     [Test]
-    public async Task ServerDiscover_WithModernProtocolHeader_IsRejectedBeforeDispatch()
+    public async Task ServerDiscover_WithModernProtocolHeader_ReturnsSupportedVersions()
     {
         using HttpResponseMessage response = await PostMcpAsync(
-            """{"jsonrpc":"2.0","id":2,"method":"server/discover","params":{}}""",
-            ("MCP-Protocol-Version", "2026-07-28"));
-        JsonNode body = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+            """{"jsonrpc":"2.0","id":2,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}""",
+            ("MCP-Protocol-Version", "2026-07-28"),
+            ("Mcp-Method", "server/discover"));
+        string responseBody = await response.Content.ReadAsStringAsync();
+        JsonNode body = response.Content.Headers.ContentType?.MediaType == "text/event-stream"
+            ? await ReadSseMessageAsync(response)
+            : JsonNode.Parse(responseBody)!;
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            Assert.That(response.Content.Headers.ContentType?.ToString(), Is.EqualTo("application/json; charset=utf-8"));
-            Assert.That(body["error"]!["code"]!.GetValue<int>(), Is.EqualTo(-32000));
-            Assert.That(body["result"], Is.Null);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), responseBody);
+            Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/event-stream"), responseBody);
+            Assert.That(body["result"]!["supportedVersions"]!.AsArray().Select(v => v!.GetValue<string>()),
+                Does.Contain("2026-07-28"));
+            Assert.That(body["result"]!["capabilities"]!["tools"], Is.Not.Null);
         }
     }
 
     /// <summary>
-    /// Baseline (review item 3): unparseable bodies escape the 1.2.0 SDK as unhandled exceptions (500,
-    /// empty body). Invariants: no upstream call, caller input not echoed in logs or response, and the
-    /// concurrency slot is released.
+    /// Malformed bodies return an HTTP 400 JSON-RPC error with parser diagnostics. Caller input is not echoed
+    /// in logs or response, and the concurrency slot is released.
     /// </summary>
     [TestCase("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search","arguments":{"syntheticPrivateMarker": }}}""")]
     [TestCase("""{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"syntheticPrivateMarker":""")]
-    public async Task MalformedJson_FailsWithoutEchoAndReleasesSlot(string json)
+    public async Task MalformedJson_ReturnsBadRequestWithoutEchoAndReleasesSlot(string json)
     {
         _apiClient.Setup(client => client.GetDatabasesAsync(null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         using HttpResponseMessage response = await PostMcpAsync(json);
         string body = await response.Content.ReadAsStringAsync();
+        JsonNode errorResponse = JsonNode.Parse(body)!;
         using HttpResponseMessage followUp = await PostMcpAsync(
             """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_databases","arguments":{}}}""");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
-            Assert.That(body, Is.Empty);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(errorResponse["jsonrpc"]!.GetValue<string>(), Is.EqualTo("2.0"));
+            Assert.That(errorResponse["id"], Is.Null);
+            Assert.That(errorResponse["error"]!["code"]!.GetValue<int>(), Is.EqualTo(-32600));
+            Assert.That(errorResponse["error"]!["message"]!.GetValue<string>(), Does.Contain("Path:"));
             Assert.That(body, Does.Not.Contain(PrivateMarker));
             Assert.That(_logs.Entries, Has.None.Contains(PrivateMarker));
             Assert.That(followUp.StatusCode, Is.EqualTo(HttpStatusCode.OK), "The failed request must release its slot.");
@@ -176,11 +204,10 @@ public sealed class SdkUpgradeBaselineTests
     }
 
     /// <summary>
-    /// Baseline (review item 6): 1.2.0 binds protocol fields case-insensitively, so "Name" and
-    /// "Arguments" dispatch like "name" and "arguments". Upgrading to 2.4+ is expected to reject this.
+    /// Protocol DTO fields are case-sensitive; alternate-cased "Name" and "Arguments" must not dispatch.
     /// </summary>
     [Test]
-    public async Task ToolsCall_AlternateCasedProtocolFields_AreDispatched()
+    public async Task ToolsCall_AlternateCasedProtocolFields_AreRejectedWithoutDispatch()
     {
         _apiClient.Setup(client => client.GetDatabasesAsync("en", It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
@@ -188,8 +215,9 @@ public sealed class SdkUpgradeBaselineTests
             """{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"Name":"list_databases","Arguments":{"lang":"en"}}}""");
         JsonNode message = await ReadSseMessageAsync(response);
 
-        Assert.That(message["result"]!["structuredContent"]!["databases"]!.AsArray(), Is.Empty);
-        _apiClient.Verify(client => client.GetDatabasesAsync("en", It.IsAny<CancellationToken>()), Times.Once);
+        Assert.That(message["error"], Is.Not.Null, message.ToJsonString());
+        Assert.That(message["result"], Is.Null);
+        _apiClient.VerifyNoOtherCalls();
     }
 
     /// <summary>
