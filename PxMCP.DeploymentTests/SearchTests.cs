@@ -104,7 +104,7 @@ public class SearchTests : DeploymentFixture
     }
 
     /// <summary>
-    /// T1b-04-e: Verifies that database-scoped search results belong to StatFin when a database is reported.
+    /// T1b-04-e: Verifies that every database-scoped search result reports StatFin as its database.
     /// </summary>
     [Test]
     public async Task Search_WithDatabase_ReturnsDatabaseScopedResults()
@@ -122,7 +122,9 @@ public class SearchTests : DeploymentFixture
         {
             foreach (JsonElement result in results.EnumerateArray())
             {
-                if (result.TryGetProperty("database", out JsonElement database))
+                bool hasDatabase = result.TryGetProperty("database", out JsonElement database);
+                Assert.That(hasDatabase, Is.True, "Each search result must report its database.");
+                if (hasDatabase)
                     Assert.That(database.GetProperty("id").GetString(), Is.EqualTo("StatFin"));
             }
         }
