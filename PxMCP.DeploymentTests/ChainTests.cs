@@ -63,6 +63,9 @@ public class ChainTests : DeploymentFixture
         string? geographyDimension = null;
         string? metricDimension = null;
         string? timeDimension = null;
+        string? tampereCode = null;
+        string? populationCode = null;
+        string? yearCode = null;
 
         foreach (JsonElement result in searchResult.GetProperty("results").EnumerateArray())
         {
@@ -77,33 +80,37 @@ public class ChainTests : DeploymentFixture
             if (geography is null || metric is null || time is null)
                 continue;
 
+            string candidateMetricDimension = metric.Value.GetProperty("id").GetString()!;
+            string? candidatePopulationCode = await FindDimensionValueCodeAsync(
+                client, candidateDatabase, candidateTable, candidateMetricDimension, "V\u00e4est\u00f6 31.12.");
+            if (candidatePopulationCode is null)
+                continue;
+
+            string candidateGeographyDimension = geography.Value.GetProperty("id").GetString()!;
+            string? candidateTampereCode = await FindDimensionValueCodeAsync(
+                client, candidateDatabase, candidateTable, candidateGeographyDimension, "Tampere");
+            if (candidateTampereCode is null)
+                continue;
+
+            string candidateTimeDimension = time.Value.GetProperty("id").GetString()!;
+            string? candidateYearCode = await FindDimensionValueCodeAsync(
+                client, candidateDatabase, candidateTable, candidateTimeDimension, "2020");
+            if (candidateYearCode is null)
+                continue;
+
             selectedDatabase = candidateDatabase;
             selectedTable = candidateTable;
-            geographyDimension = geography.Value.GetProperty("id").GetString()!;
-            metricDimension = metric.Value.GetProperty("id").GetString()!;
-            timeDimension = time.Value.GetProperty("id").GetString()!;
+            geographyDimension = candidateGeographyDimension;
+            metricDimension = candidateMetricDimension;
+            timeDimension = candidateTimeDimension;
+            populationCode = candidatePopulationCode;
+            tampereCode = candidateTampereCode;
+            yearCode = candidateYearCode;
             break;
         }
 
         Assert.That(selectedDatabase, Is.Not.Null,
-            $"No search result among the first {CandidatePageSize} tables has geographic, metric, and time dimensions.");
-
-        JsonElement geographyValues = await GetDimensionValuesAsync(
-            client, selectedDatabase!, selectedTable!, geographyDimension!);
-        JsonElement metricValues = await GetDimensionValuesAsync(
-            client, selectedDatabase!, selectedTable!, metricDimension!);
-        JsonElement timeValues = await GetDimensionValuesAsync(
-            client, selectedDatabase!, selectedTable!, timeDimension!);
-        string? tampereCode = FindCode(geographyValues.GetProperty("values"),
-            label => label.Equals("Tampere", StringComparison.Ordinal));
-        string? populationCode = FindCode(metricValues.GetProperty("values"),
-            label => label.Equals("V\u00e4est\u00f6 31.12.", StringComparison.Ordinal));
-        string? yearCode = FindCode(timeValues.GetProperty("values"),
-            label => label.Equals("2020", StringComparison.Ordinal));
-
-        Assert.That(tampereCode, Is.Not.Null, "The geographic dimension must contain Tampere.");
-        Assert.That(populationCode, Is.Not.Null, "The metric dimension must contain the \"V\u00e4est\u00f6 31.12.\" indicator.");
-        Assert.That(yearCode, Is.Not.Null, "The time dimension must contain the year 2020.");
+            $"None of the first {CandidatePageSize} search results has a table with Tampere, \"V\u00e4est\u00f6 31.12.\", and 2020.");
 
         Dictionary<string, object?> filters = new()
         {
@@ -211,12 +218,14 @@ public class ChainTests : DeploymentFixture
         return null;
     }
 
-    private static string? FindCode(JsonElement values, Func<string, bool> matches)
+    private static async Task<string?> FindDimensionValueCodeAsync(
+        McpClient client, string database, string table, string dimension, string label)
     {
-        foreach (JsonProperty value in values.EnumerateObject())
+        JsonElement dimensionValues = await GetDimensionValuesAsync(client, database, table, dimension);
+
+        foreach (JsonProperty value in dimensionValues.GetProperty("values").EnumerateObject())
         {
-            string? label = value.Value.GetString();
-            if (label is not null && matches(label))
+            if (string.Equals(value.Value.GetString(), label, StringComparison.Ordinal))
                 return value.Name;
         }
 

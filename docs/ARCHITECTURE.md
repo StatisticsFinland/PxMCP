@@ -335,7 +335,7 @@ Run with:
 PXMCP_ENDPOINT=<mcp-endpoint> PXMCP_HEALTH_URL=<health-url> dotnet test PxMCP.DeploymentTests
 ```
 
-`ChainTests` verifies a generic first-result workflow using `Last 1` filters and a Tampere 2020 population query. The latter examines up to five search results for geographic, metric and time dimensions, resolves dimension codes from metadata labels, validates the one-cell selection, and checks the returned value.
+`ChainTests` verifies a generic first-result workflow using `Last 1` filters and a Tampere 2020 population query. The latter examines up to five search results in order, skipping tables that lack geographic, metric or time dimensions or that lack the Tampere, "Väestö 31.12." or 2020 values (resolved one dimension at a time, stopping at the first missing value). It uses the codes of the first matching table, validates the one-cell selection, and checks the returned value.
 
 ## PxMCP.Inspector (Dev Tool)
 
