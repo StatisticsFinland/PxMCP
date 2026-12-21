@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -286,7 +285,7 @@ public class ValidationTests : DeploymentFixture
         return new()
         {
             ["type"] = "First",
-            ["query"] = count.ToString(CultureInfo.InvariantCulture)
+            ["query"] = count
         };
     }
 
@@ -295,7 +294,7 @@ public class ValidationTests : DeploymentFixture
         return new()
         {
             ["type"] = "Last",
-            ["query"] = count.ToString(CultureInfo.InvariantCulture)
+            ["query"] = count
         };
     }
 

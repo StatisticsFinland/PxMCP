@@ -97,12 +97,12 @@ public class ChainTests : DeploymentFixture
         string? tampereCode = FindCode(geographyValues.GetProperty("values"),
             label => label.Equals("Tampere", StringComparison.Ordinal));
         string? populationCode = FindCode(metricValues.GetProperty("values"),
-            label => label.StartsWith("V\u00e4est\u00f6", StringComparison.OrdinalIgnoreCase));
+            label => label.Equals("V\u00e4est\u00f6 31.12.", StringComparison.Ordinal));
         string? yearCode = FindCode(timeValues.GetProperty("values"),
             label => label.Equals("2020", StringComparison.Ordinal));
 
         Assert.That(tampereCode, Is.Not.Null, "The geographic dimension must contain Tampere.");
-        Assert.That(populationCode, Is.Not.Null, "The metric dimension must contain a population indicator.");
+        Assert.That(populationCode, Is.Not.Null, "The metric dimension must contain the \"V\u00e4est\u00f6 31.12.\" indicator.");
         Assert.That(yearCode, Is.Not.Null, "The time dimension must contain the year 2020.");
 
         Dictionary<string, object?> filters = new()
@@ -237,7 +237,7 @@ public class ChainTests : DeploymentFixture
         return new()
         {
             ["type"] = "Last",
-            ["query"] = "1"
+            ["query"] = 1
         };
     }
 }
