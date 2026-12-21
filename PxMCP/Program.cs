@@ -129,7 +129,8 @@ public class Program
 
         JsonSerializerOptions toolSerializerOptions = new(McpJsonUtilities.DefaultOptions)
         {
-            AllowOutOfOrderMetadataProperties = true
+            AllowOutOfOrderMetadataProperties = true,
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
         };
 
         builder.Services

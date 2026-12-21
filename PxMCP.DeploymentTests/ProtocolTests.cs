@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Json.Schema;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace PxMCP.DeploymentTests;
 
@@ -30,11 +31,13 @@ public class ProtocolTests : DeploymentFixture
     public async Task Initialize_ReturnsPxMcpServerInfo()
     {
         McpClient client = await GetClientAsync();
+        Implementation serverInfo = client.ServerInfo
+            ?? throw new AssertionException("The server must report its identity.");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(client.ServerInfo.Name, Is.EqualTo("PxMCP"));
-            Assert.That(client.ServerInfo.Version, Is.Not.Null.And.Not.Empty);
+            Assert.That(serverInfo.Name, Is.EqualTo("PxMCP"));
+            Assert.That(serverInfo.Version, Is.Not.Null.And.Not.Empty);
         }
     }
 

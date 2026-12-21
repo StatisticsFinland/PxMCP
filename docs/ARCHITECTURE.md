@@ -83,7 +83,7 @@ PxMCP/
 
 | Package                           | Version | Purpose                            |
 | --------------------------------- | ------- | ---------------------------------- |
-| `ModelContextProtocol.AspNetCore` | 1.2.0   | MCP server SDK with HTTP transport |
+| `ModelContextProtocol.AspNetCore` | 2.5.0   | MCP server SDK with HTTP transport |
 | `Microsoft.OpenTelemetry` | 1.2.0 | Optional OpenTelemetry collection and Azure Monitor export |
 
 ### Data Flow
@@ -272,11 +272,19 @@ Identifier-rejection cases delegate to the real API client with a strict HTTP ha
 
 The data-fidelity case delegates its mocked API boundary to a real `PxApiClient` backed by a mocked HTTP handler. It compares an independently written upstream JSON fixture with the MCP response to cover deserialization and serialization together, including zero versus null values, synthetic status codes, dimension order, units, notes, provenance, and extensions. The fixture does not establish the meaning of real upstream status codes or validate live statistics.
 
+`McpProtocolCompatibilityTests` pins MCP protocol and client-visible invariants on loopback Kestrel, including the real HTTP transport for malformed requests. It verifies that initialize advertises `logging` without `tools.listChanged`; `server/discover` returns supported versions and capabilities; malformed JSON returns HTTP 400 with a JSON-RPC error; protocol DTO fields are case-sensitive; and default, discovery-capable, and initialize-only clients connect through their expected paths. Malformed bodies must not echo caller input in responses or logs and must release their concurrency slot. Optional null members are omitted while documented explicit nulls (`source`, `updated`) remain null in both `structuredContent` and the text block. The suite also checks invalid UTF-8 replacement behavior and ensures SDK span tags never contain tool argument values.
+
+For PxMCP's stateless transport, SDK 2.5.0 sends successful JSON-RPC replies over SSE (`text/event-stream`), including `initialize` and `server/discover`. There is no successful `application/json` reply on this path to pin a charset for. The malformed-JSON HTTP 400 response is a separate path and is tested as `application/json; charset=utf-8`.
+
 Run with:
 
 ```bash
 dotnet test PxMCP.IntegrationTests
 ```
+
+### Known SDK 2.5.0 limitation: mis-cased tool parameters
+
+A `tools/call` request that sends `Name` instead of the required `name` is rejected before the tool runs. SDK 2.5.0 returns HTTP 200 with an SSE-framed JSON-RPC `-32603` (Internal error), rather than `-32602` (Invalid params). PxMCP leaves the SDK response unchanged. The regression test requires a JSON-RPC error and no upstream call without pinning the error code. When evaluating SDK patches, check the release notes and replay this case to see whether the SDK now reports invalid parameters.
 
 ## PxMCP.DeploymentTests (Deployment Tests)
 
