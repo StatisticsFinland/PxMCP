@@ -101,8 +101,9 @@ public sealed class McpProtocolCompatibilityTests
     [TestCase(null, TestName = "StreamableHttpClient_DefaultProtocol_Connects")]
     [TestCase("2026-07-28", TestName = "StreamableHttpClient_PinnedModernProtocol_UsesServerDiscover")]
     [TestCase("2025-06-18", TestName = "StreamableHttpClient_PinnedLegacyProtocol_UsesInitialize")]
-    public async Task StreamableHttpClient_ConnectsAndListsTools(string? protocolVersion)
+    public async Task StreamableHttpClient_UsesExpectedHandshakeAndListsTools(string? protocolVersion)
     {
+        CapturingHttpMessageHandler requestRecorder = new(new SocketsHttpHandler { UseProxy = false });
         await using HttpClientTransport transport = new(
             new HttpClientTransportOptions
             {
@@ -110,15 +111,46 @@ public sealed class McpProtocolCompatibilityTests
                 TransportMode = HttpTransportMode.StreamableHttp,
                 Name = "PxMCP.IntegrationTests"
             },
-            new HttpClient(new SocketsHttpHandler { UseProxy = false }),
+            new HttpClient(requestRecorder),
             ownsHttpClient: true);
         await using McpClient client = await McpClient.CreateAsync(
             transport,
             new McpClientOptions { ProtocolVersion = protocolVersion });
 
         IList<McpClientTool> tools = await client.ListToolsAsync();
+        CapturedRequest[] requests = requestRecorder.Requests.ToArray();
+        string expectedHandshake = protocolVersion == "2025-06-18" ? "initialize" : "server/discover";
+        string expectedVersion = protocolVersion ?? "2026-07-28";
+        CapturedRequest handshake = requests.FirstOrDefault(request => request.JsonRpcMethod == expectedHandshake)
+            ?? throw new AssertionException($"Expected a {expectedHandshake} handshake request.");
 
-        Assert.That(tools, Is.Not.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tools, Is.Not.Empty);
+            Assert.That(requests, Is.Not.Empty);
+            Assert.That(requests[0].JsonRpcMethod, Is.EqualTo(expectedHandshake), "The first request must use the expected handshake.");
+            Assert.That(
+                requests.Any(request => request.JsonRpcMethod == (expectedHandshake == "initialize" ? "server/discover" : "initialize")),
+                Is.False,
+                "The client must not use the other handshake path.");
+
+            if (expectedHandshake == "initialize")
+            {
+                Assert.That(handshake.BodyProtocolVersion, Is.EqualTo(expectedVersion));
+            }
+            else
+            {
+                Assert.That(handshake.ProtocolVersionHeader, Is.EqualTo(expectedVersion));
+                Assert.That(handshake.MethodHeader, Is.EqualTo(expectedHandshake));
+                Assert.That(handshake.BodyProtocolVersion, Is.EqualTo(expectedVersion));
+            }
+
+            foreach (CapturedRequest request in requests.Where(request => request.JsonRpcMethod != "initialize"))
+            {
+                Assert.That(request.ProtocolVersionHeader, Is.EqualTo(expectedVersion), $"{request.JsonRpcMethod} protocol header");
+                Assert.That(request.MethodHeader, Is.EqualTo(request.JsonRpcMethod), $"{request.JsonRpcMethod} method header");
+            }
+        }
     }
 
     /// <summary>
@@ -413,6 +445,43 @@ public sealed class McpProtocolCompatibilityTests
         Value = [null, 1],
         Size = [2]
     };
+
+    private sealed record CapturedRequest(
+        string? JsonRpcMethod,
+        string? BodyProtocolVersion,
+        string? ProtocolVersionHeader,
+        string? MethodHeader);
+
+    private sealed class CapturingHttpMessageHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
+    {
+        private readonly ConcurrentQueue<CapturedRequest> _requests = new();
+
+        public IReadOnlyCollection<CapturedRequest> Requests => _requests.ToArray();
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            string body = request.Content is null
+                ? string.Empty
+                : await request.Content.ReadAsStringAsync(cancellationToken);
+            JsonObject? json = string.IsNullOrEmpty(body) ? null : JsonNode.Parse(body)?.AsObject();
+            string? method = json?["method"]?.GetValue<string>();
+            string? bodyProtocolVersion = json?["params"]?["protocolVersion"]?.GetValue<string>()
+                ?? json?["params"]?["_meta"]?["io.modelcontextprotocol/protocolVersion"]?.GetValue<string>();
+
+            _requests.Enqueue(new(
+                method,
+                bodyProtocolVersion,
+                GetHeaderValue(request.Headers, "MCP-Protocol-Version"),
+                GetHeaderValue(request.Headers, "Mcp-Method")));
+
+            return await base.SendAsync(request, cancellationToken);
+        }
+
+        private static string? GetHeaderValue(HttpHeaders headers, string name) =>
+            headers.TryGetValues(name, out IEnumerable<string>? values) ? values.SingleOrDefault() : null;
+    }
 
     private sealed class CapturingLoggerProvider : ILoggerProvider
     {
