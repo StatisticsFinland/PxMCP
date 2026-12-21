@@ -21,11 +21,10 @@ using PxMCP.Services;
 namespace PxMCP.IntegrationTests;
 
 /// <summary>
-/// Pins client-visible behavior across MCP SDK upgrades. The initial 1.2.0 expectations are preserved
-/// in the baseline commit; this suite records approved 2.5.0 behavior and invariants on loopback Kestrel.
+/// Pins MCP protocol and client-visible compatibility invariants on loopback Kestrel.
 /// </summary>
 [TestFixture]
-public sealed class SdkUpgradeBaselineTests
+public sealed class McpProtocolCompatibilityTests
 {
     private const string SdkTelemetryName = "Experimental.ModelContextProtocol";
     private const string PrivateMarker = "syntheticPrivateMarker";
@@ -221,8 +220,8 @@ public sealed class SdkUpgradeBaselineTests
     }
 
     /// <summary>
-    /// Invariant (review item 1): optional null members are omitted, while members documented as
-    /// explicitly null stay null, in both structuredContent and the text block.
+    /// Optional null members are omitted, while members documented as explicitly null stay null,
+    /// in both structuredContent and the text block.
     /// </summary>
     [Test]
     public async Task StructuredContent_OmitsOptionalNullsAndKeepsDocumentedExplicitNulls()
@@ -275,11 +274,11 @@ public sealed class SdkUpgradeBaselineTests
     }
 
     /// <summary>
-    /// Baseline (review item 7): SDK spans and metrics use the experimental source name, and span
-    /// tags carry the tool name. Invariant: caller-supplied arguments never appear in span tags.
+    /// SDK spans and metrics use the experimental source name, and span tags carry the tool name.
+    /// Caller-supplied arguments never appear in span tags.
     /// </summary>
     [Test]
-    public async Task Telemetry_UsesBaselineNamesAndDoesNotRecordArguments()
+    public async Task Telemetry_UsesExpectedNamesAndDoesNotRecordArguments()
     {
         ConcurrentQueue<Activity> activities = new();
         using ActivityListener activityListener = new()
