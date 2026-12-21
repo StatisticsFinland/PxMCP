@@ -291,7 +291,8 @@ PxMCP.DeploymentTests/
 ├── SearchTests.cs          # Search language, scope, database filtering, paging and errors
 ├── MetadataTests.cs        # Head metadata, dimension values and full metadata consistency
 ├── ValidationTests.cs      # Filter validity, cell-count limits and malformed filters
-├── DataTests.cs             # Data values, time filters, defaults, missing values, wildcards and errors
+├── DataTests.cs            # Data values, time filters, defaults, missing values, wildcards and errors
+├── ChainTests.cs           # Search-to-data workflows with metadata-derived selections
 ├── Support/
 │   ├── RequestPacer.cs     # Serializes and spaces requests that can reach the PX API
 │   ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
@@ -325,6 +326,8 @@ Run with:
 ```bash
 PXMCP_ENDPOINT=<mcp-endpoint> PXMCP_HEALTH_URL=<health-url> dotnet test PxMCP.DeploymentTests
 ```
+
+`ChainTests` verifies a generic first-result workflow using `Last 1` filters and a Tampere 2020 population query. The latter examines up to five search results for geographic, metric and time dimensions, resolves dimension codes from metadata labels, validates the one-cell selection, and checks the returned value.
 
 ## PxMCP.Inspector (Dev Tool)
 
