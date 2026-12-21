@@ -235,19 +235,31 @@ public sealed class McpProtocolCompatibilityTests
     }
 
     /// <summary>
-    /// Protocol DTO fields are case-sensitive; alternate-cased "Name" and "Arguments" must not dispatch.
+    /// Protocol DTO fields are case-sensitive; alternate-cased "Name" must not dispatch.
     /// </summary>
     [Test]
-    public async Task ToolsCall_AlternateCasedProtocolFields_AreRejectedWithoutDispatch()
+    public async Task ToolsCall_AlternateCasedName_IsRejectedWithoutDispatch()
     {
         _apiClient.Setup(client => client.GetDatabasesAsync("en", It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         using HttpResponseMessage response = await PostMcpAsync(
-            """{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"Name":"list_databases","Arguments":{"lang":"en"}}}""");
+            """{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"Name":"list_databases","arguments":{"lang":"en"}}}""");
         JsonNode message = await ReadSseMessageAsync(response);
 
         Assert.That(message["error"], Is.Not.Null, message.ToJsonString());
         Assert.That(message["result"], Is.Null);
+        _apiClient.VerifyNoOtherCalls();
+    }
+
+    [Test]
+    public async Task ToolsCall_AlternateCasedArguments_IsRejectedWithoutDispatch()
+    {
+        using HttpResponseMessage response = await PostMcpAsync(
+            """{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"search","Arguments":{"query":"population"}}}""");
+        JsonNode message = await ReadSseMessageAsync(response);
+        bool rejected = message["error"] is not null || message["result"]?["isError"]?.GetValue<bool>() == true;
+
+        Assert.That(rejected, Is.True, message.ToJsonString());
         _apiClient.VerifyNoOtherCalls();
     }
 
@@ -356,6 +368,10 @@ public sealed class McpProtocolCompatibilityTests
         }
     }
 
+    [Test]
+    public void ReadCompleteSseData_RejectsUnterminatedEvent() =>
+        Assert.That(ReadCompleteSseData("""data: {"jsonrpc":"2.0","id":1,"result":{}}"""), Is.Null);
+
     private async Task<(JsonObject Structured, JsonObject Text)> CallToolAsync(string name, string arguments)
     {
         using HttpResponseMessage response = await PostMcpAsync(
@@ -387,12 +403,36 @@ public sealed class McpProtocolCompatibilityTests
     private static async Task<JsonNode> ReadSseMessageAsync(HttpResponseMessage response)
     {
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/event-stream"));
         string body = await response.Content.ReadAsStringAsync();
-        string? data = body
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .FirstOrDefault(line => line.StartsWith("data: ", StringComparison.Ordinal));
-        Assert.That(data, Is.Not.Null, "MCP response should contain an SSE data event.");
-        return JsonNode.Parse(data!["data: ".Length..])!;
+        string? data = ReadCompleteSseData(body);
+        Assert.That(data, Is.Not.Null, "MCP response should contain a complete SSE data event.");
+        return JsonNode.Parse(data!)!;
+    }
+
+    private static string? ReadCompleteSseData(string body)
+    {
+        string normalizedBody = body.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        string[] eventBlocks = normalizedBody.Split("\n\n", StringSplitOptions.None);
+        return eventBlocks
+            .Take(eventBlocks.Length - 1)
+            .Select(ReadEventData)
+            .FirstOrDefault(eventData => eventData is not null);
+    }
+
+    private static string? ReadEventData(string eventBlock)
+    {
+        string[] dataLines = eventBlock
+            .Split('\n', StringSplitOptions.None)
+            .Where(line => line.StartsWith("data:", StringComparison.Ordinal))
+            .Select(line =>
+            {
+                string value = line["data:".Length..];
+                return value.StartsWith(' ') ? value[1..] : value;
+            })
+            .ToArray();
+
+        return dataLines.Length == 0 ? null : string.Join('\n', dataLines);
     }
 
     private static PxApiSearchResponse CreateSearchResponse(double? score) => new()
@@ -486,24 +526,42 @@ public sealed class McpProtocolCompatibilityTests
     private sealed class CapturingLoggerProvider : ILoggerProvider
     {
         private readonly ConcurrentQueue<string> _entries = new();
+        private readonly LoggerExternalScopeProvider _scopeProvider = new();
 
         public IReadOnlyCollection<string> Entries => _entries.ToArray();
 
-        public ILogger CreateLogger(string categoryName) => new CapturingLogger(_entries);
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(_entries, _scopeProvider);
 
         public void Dispose()
         {
         }
 
-        private sealed class CapturingLogger(ConcurrentQueue<string> entries) : ILogger
+        private sealed class CapturingLogger(
+            ConcurrentQueue<string> entries,
+            LoggerExternalScopeProvider scopeProvider) : ILogger
         {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => scopeProvider.Push(state);
 
             public bool IsEnabled(LogLevel logLevel) => true;
 
             public void Log<TState>(
-                LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-                entries.Enqueue($"{formatter(state, exception)} {exception}");
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
+            {
+                List<string> scopes = [];
+                scopeProvider.ForEachScope(
+                    static (scope, scopeValues) => scopeValues.Add(FormatScope(scope)),
+                    scopes);
+                entries.Enqueue($"{formatter(state, exception)} {exception} {string.Join(" ", scopes)}");
+            }
+
+            private static string FormatScope(object? scope) =>
+                scope is IEnumerable<KeyValuePair<string, object?>> values
+                    ? string.Join(" ", values.Select(value => $"{value.Key}={value.Value}"))
+                    : scope?.ToString() ?? string.Empty;
         }
     }
 }
