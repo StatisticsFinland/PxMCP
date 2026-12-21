@@ -290,10 +290,14 @@ PxMCP.DeploymentTests/
 ├── DiscoveryTests.cs       # Database and table discovery, paging and input validation
 ├── SearchTests.cs          # Search language, scope, database filtering, paging and errors
 ├── Support/
+│   ├── RequestPacer.cs     # Serializes and spaces requests that can reach the PX API
 │   ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
+│   ├── ToolErrorAssert.cs  # Checks expected tool errors and classifies upstream failures safely
 │   └── RunInfo.cs          # Writes bounded, sanitized server info, comparison PX API URL and timestamp
 └── SupportTests/
+    ├── RequestPacerTests.cs # Offline pacing tests using a virtual clock
     ├── SchemaAssertTests.cs # Offline tests for schema validation and bounded, value-free diagnostics
+    ├── ToolErrorAssertTests.cs # Offline tests for safe tool error classification
     └── RunInfoTests.cs     # Offline tests for sanitizing untrusted server metadata
 ```
 
@@ -306,6 +310,10 @@ PxMCP.DeploymentTests/
 The endpoint address is never written to test output, assertion messages or artifacts; connection failures report only the exception type and HTTP status code.
 
 Schema validation failures report up to ten JSON instance paths and failing schema keywords, with the expected format for format errors. Each diagnostic is limited to 300 characters plus a truncation marker. Response values, raw validator error messages, and schema URLs are not included. The `T1b-Support` tests run without endpoint configuration or network access.
+
+Unexpected tool errors report only a recognized PX API HTTP status, timeout, or an unknown-error classification. Expected tool-error tests require nonempty text and reject PX API 429, 5xx and timeout errors; required keywords are checked without printing the response text.
+
+NUnit marks this project nonparallel and uses one test worker. A shared process-local pacer serializes MCP tool calls and health requests and spaces their starts by at least one second to reduce PX API 429 responses. Initialize, tool discovery and offline support tests are not paced. A future direct PX API client must use the same pacer. This does not space upstream requests made within one tool call or requests from other processes.
 
 `.github/workflows/deployment-tests.yml` runs the project against the deployed environment. It is started manually (`workflow_dispatch`) on `dev` only, takes `PXMCP_ENDPOINT` and `PXMCP_HEALTH_URL` from the `dev` environment secrets, checks configuration and reachability, and uploads TRX results. It never starts PxMCP on the runner.
 
