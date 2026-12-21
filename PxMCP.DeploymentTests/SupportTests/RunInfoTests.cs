@@ -42,4 +42,10 @@ public class RunInfoTests
 
         Assert.That(sanitized, Is.EqualTo(expected));
     }
+
+    [Test]
+    public void Write_NullServerInfo_DoesNotThrow()
+    {
+        Assert.DoesNotThrow(() => RunInfo.Write(isLocalTarget: true, serverInfo: null));
+    }
 }

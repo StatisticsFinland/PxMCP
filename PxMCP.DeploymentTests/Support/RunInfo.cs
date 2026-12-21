@@ -33,13 +33,13 @@ internal static class RunInfo
     /// (<c>PXAPI_BASE_URL</c>, not the deployed server's configuration) and UTC timestamp to <see cref="TestContext.Progress"/>.
     /// </summary>
     /// <param name="isLocalTarget">Whether the target endpoint is a loopback address.</param>
-    /// <param name="serverInfo">The server information returned by <c>initialize</c>.</param>
-    public static void Write(bool isLocalTarget, Implementation serverInfo)
+    /// <param name="serverInfo">Optional server information returned by <c>initialize</c> or <c>server/discover</c>.</param>
+    public static void Write(bool isLocalTarget, Implementation? serverInfo)
     {
         string targetKind = isLocalTarget ? "local" : "remote";
         string timestamp = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
-        string serverName = SanitizeServerInfoValue(serverInfo.Name);
-        string serverVersion = SanitizeServerInfoValue(serverInfo.Version);
+        string serverName = SanitizeServerInfoValue(serverInfo?.Name);
+        string serverVersion = SanitizeServerInfoValue(serverInfo?.Version);
 
         TestContext.Progress.WriteLine(
             $"T1b run: target={targetKind}, server={serverName} {serverVersion}, " +
