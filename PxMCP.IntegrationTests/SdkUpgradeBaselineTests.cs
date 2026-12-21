@@ -99,7 +99,8 @@ public sealed class SdkUpgradeBaselineTests
         }
     }
 
-    [TestCase(null, TestName = "StreamableHttpClient_DefaultProtocol_UsesServerDiscover")]
+    [TestCase(null, TestName = "StreamableHttpClient_DefaultProtocol_Connects")]
+    [TestCase("2026-07-28", TestName = "StreamableHttpClient_PinnedModernProtocol_UsesServerDiscover")]
     [TestCase("2025-06-18", TestName = "StreamableHttpClient_PinnedLegacyProtocol_UsesInitialize")]
     public async Task StreamableHttpClient_ConnectsAndListsTools(string? protocolVersion)
     {
@@ -122,7 +123,7 @@ public sealed class SdkUpgradeBaselineTests
     }
 
     /// <summary>
-    /// Verifies the 2026-07-28 discovery request and its response envelope.
+    /// Verifies the 2026-07-28 discovery response uses SSE framing.
     /// </summary>
     [Test]
     public async Task ServerDiscover_WithModernProtocolHeader_ReturnsSupportedVersions()
@@ -131,15 +132,13 @@ public sealed class SdkUpgradeBaselineTests
             """{"jsonrpc":"2.0","id":2,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}""",
             ("MCP-Protocol-Version", "2026-07-28"),
             ("Mcp-Method", "server/discover"));
-        string responseBody = await response.Content.ReadAsStringAsync();
-        JsonNode body = response.Content.Headers.ContentType?.MediaType == "text/event-stream"
-            ? await ReadSseMessageAsync(response)
-            : JsonNode.Parse(responseBody)!;
+        JsonNode body = await ReadSseMessageAsync(response);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), responseBody);
-            Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/event-stream"), responseBody);
+            Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/event-stream"));
+            Assert.That(body["jsonrpc"]!.GetValue<string>(), Is.EqualTo("2.0"));
+            Assert.That(body["id"]!.GetValue<int>(), Is.EqualTo(2));
             Assert.That(body["result"]!["supportedVersions"]!.AsArray().Select(v => v!.GetValue<string>()),
                 Does.Contain("2026-07-28"));
             Assert.That(body["result"]!["capabilities"]!["tools"], Is.Not.Null);
@@ -165,6 +164,8 @@ public sealed class SdkUpgradeBaselineTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/json"));
+            Assert.That(response.Content.Headers.ContentType?.CharSet, Is.EqualTo("utf-8"));
             Assert.That(errorResponse["jsonrpc"]!.GetValue<string>(), Is.EqualTo("2.0"));
             Assert.That(errorResponse["id"], Is.Null);
             Assert.That(errorResponse["error"]!["code"]!.GetValue<int>(), Is.EqualTo(-32600));
@@ -178,8 +179,7 @@ public sealed class SdkUpgradeBaselineTests
     }
 
     /// <summary>
-    /// Baseline (review item 3): 1.2.0 accepts invalid UTF-8 inside a string and invokes the tool
-    /// with replacement characters; 2.5.0 is documented to return 400 instead.
+    /// The tested invalid UTF-8 sequence inside a JSON string is replaced with U+FFFD and the tool is invoked.
     /// </summary>
     [Test]
     public async Task InvalidUtf8InStringArgument_IsAcceptedAndDispatched()
