@@ -291,6 +291,7 @@ PxMCP.DeploymentTests/
 ├── SearchTests.cs          # Search language, scope, database filtering, paging and errors
 ├── MetadataTests.cs        # Head metadata, dimension values and full metadata consistency
 ├── ValidationTests.cs      # Filter validity, cell-count limits and malformed filters
+├── DataTests.cs             # Data values, time filters, defaults, missing values, wildcards and errors
 ├── Support/
 │   ├── RequestPacer.cs     # Serializes and spaces requests that can reach the PX API
 │   ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
