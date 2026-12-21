@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -146,10 +147,10 @@ public class DiscoveryTests : DeploymentFixture
     }
 
     /// <summary>
-    /// T1b-03-g: Verifies an unknown database returns a tool error.
+    /// T1b-03-g: Verifies an unknown database returns a 404 Not Found error.
     /// </summary>
     [Test]
-    public async Task ListTables_UnknownDatabase_ReturnsError()
+    public async Task ListTables_UnknownDatabase_ReturnsNotFound()
     {
         McpClient client = await GetClientAsync();
         CallToolResult result = await CallToolAsync(client, "list_tables", new Dictionary<string, object?>
@@ -157,7 +158,7 @@ public class DiscoveryTests : DeploymentFixture
             ["database"] = "EiOle"
         });
 
-        ToolErrorAssert.GetExpectedErrorText(result);
+        ToolErrorAssert.GetExpectedErrorText(result, HttpStatusCode.NotFound);
     }
 
     /// <summary>
