@@ -155,13 +155,13 @@ public class SearchTests : DeploymentFixture
     public async Task Search_InvalidScope_ReturnsToolError()
     {
         McpClient client = await GetClientAsync();
-        CallToolResult result = await client.CallToolAsync("search", new Dictionary<string, object?>
+        CallToolResult result = await CallToolAsync(client, "search", new Dictionary<string, object?>
         {
             ["query"] = PopulationQuery,
             ["scope"] = "foo"
         });
 
-        Assert.That(result.IsError, Is.True);
+        ToolErrorAssert.GetExpectedErrorText(result);
     }
 
     private async Task<JsonElement> SearchAsync(Dictionary<string, object?> arguments)
@@ -171,7 +171,7 @@ public class SearchTests : DeploymentFixture
         McpClientTool? tool = tools.SingleOrDefault(candidate => candidate.Name == "search");
         Assert.That(tool, Is.Not.Null, "Tool 'search' must be advertised by the server.");
 
-        CallToolResult result = await client.CallToolAsync("search", arguments);
+        CallToolResult result = await CallToolAsync(client, "search", arguments);
         SchemaAssert.MatchesOutputSchema(tool!.ProtocolTool, result);
         return result.StructuredContent!.Value;
     }

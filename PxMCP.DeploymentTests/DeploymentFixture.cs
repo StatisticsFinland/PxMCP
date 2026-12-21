@@ -1,4 +1,9 @@
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using PxMCP.DeploymentTests.Support;
+
+[assembly: LevelOfParallelism(1)]
+[assembly: NonParallelizable]
 
 namespace PxMCP.DeploymentTests;
 
@@ -82,6 +87,19 @@ public abstract class DeploymentFixture
     }
 
     /// <summary>
+    /// Calls an MCP tool through the shared PX API request pacer.
+    /// </summary>
+    /// <param name="client">The connected MCP client.</param>
+    /// <param name="toolName">The name of the tool.</param>
+    /// <param name="arguments">The tool arguments.</param>
+    /// <returns>The tool result.</returns>
+    protected static Task<CallToolResult> CallToolAsync(
+        McpClient client, string toolName, Dictionary<string, object?> arguments)
+    {
+        return RequestPacer.Shared.ExecuteAsync(async () => await client.CallToolAsync(toolName, arguments));
+    }
+
+    /// <summary>
     /// Resolves the health check address: <c>PXMCP_HEALTH_URL</c> when set, otherwise derived
     /// from an endpoint path ending in <c>/mcp</c>.
     /// </summary>
@@ -115,7 +133,7 @@ public abstract class DeploymentFixture
         HttpClient httpClient = _httpClient ?? throw new InvalidOperationException("The fixture has not been set up.");
         try
         {
-            return await httpClient.GetAsync(uri);
+            return await RequestPacer.Shared.ExecuteAsync(() => httpClient.GetAsync(uri));
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {

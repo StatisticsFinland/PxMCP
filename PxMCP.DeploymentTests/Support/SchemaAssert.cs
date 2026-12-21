@@ -19,7 +19,8 @@ internal static class SchemaAssert
     /// <param name="result">The tool result to validate.</param>
     public static void MatchesOutputSchema(Tool tool, CallToolResult result)
     {
-        Assert.That(result.IsError, Is.Not.True, $"Tool '{tool.Name}' must return a successful result.");
+        if (result.IsError is true)
+            Assert.Fail($"Tool '{tool.Name}' must return a successful result: {ToolErrorAssert.Describe(result)}.");
         Assert.That(result.StructuredContent, Is.Not.Null,
             $"Tool '{tool.Name}' must return structured content.");
         Assert.That(tool.OutputSchema, Is.Not.Null,

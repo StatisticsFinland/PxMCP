@@ -20,7 +20,7 @@ public class DiscoveryTests : DeploymentFixture
     {
         McpClient client = await GetClientAsync();
         McpClientTool tool = await GetToolAsync(client, "list_databases");
-        CallToolResult result = await client.CallToolAsync("list_databases", new Dictionary<string, object?>
+        CallToolResult result = await CallToolAsync(client, "list_databases", new Dictionary<string, object?>
         {
             ["lang"] = "en"
         });
@@ -48,7 +48,7 @@ public class DiscoveryTests : DeploymentFixture
     {
         McpClient client = await GetClientAsync();
         McpClientTool tool = await GetToolAsync(client, "list_tables");
-        CallToolResult result = await client.CallToolAsync("list_tables", new Dictionary<string, object?>
+        CallToolResult result = await CallToolAsync(client, "list_tables", new Dictionary<string, object?>
         {
             ["database"] = "StatFin",
             ["page"] = 1,
@@ -67,7 +67,7 @@ public class DiscoveryTests : DeploymentFixture
     {
         McpClient client = await GetClientAsync();
         McpClientTool tool = await GetToolAsync(client, "list_tables");
-        CallToolResult firstPage = await client.CallToolAsync("list_tables", new Dictionary<string, object?>
+        CallToolResult firstPage = await CallToolAsync(client, "list_tables", new Dictionary<string, object?>
         {
             ["database"] = "StatFin",
             ["page"] = 1,
@@ -76,7 +76,7 @@ public class DiscoveryTests : DeploymentFixture
         SchemaAssert.MatchesOutputSchema(tool.ProtocolTool, firstPage);
         AssertPagedTables(firstPage, 5);
 
-        CallToolResult secondPage = await client.CallToolAsync("list_tables", new Dictionary<string, object?>
+        CallToolResult secondPage = await CallToolAsync(client, "list_tables", new Dictionary<string, object?>
         {
             ["database"] = "StatFin",
             ["page"] = 2,
@@ -99,7 +99,7 @@ public class DiscoveryTests : DeploymentFixture
     {
         McpClient client = await GetClientAsync();
         McpClientTool tool = await GetToolAsync(client, "list_tables");
-        CallToolResult result = await client.CallToolAsync("list_tables", new Dictionary<string, object?>
+        CallToolResult result = await CallToolAsync(client, "list_tables", new Dictionary<string, object?>
         {
             ["database"] = "StatFin",
             ["page"] = 99999
@@ -116,13 +116,15 @@ public class DiscoveryTests : DeploymentFixture
     public async Task ListTables_PageSizeAboveLimit_ReturnsErrorWithLimit()
     {
         McpClient client = await GetClientAsync();
-        CallToolResult result = await client.CallToolAsync("list_tables", new Dictionary<string, object?>
+        CallToolResult result = await CallToolAsync(client, "list_tables", new Dictionary<string, object?>
         {
             ["database"] = "StatFin",
             ["pageSize"] = 101
         });
 
-        Assert.That(GetToolErrorMessage(result), Does.Contain("100"));
+        string text = ToolErrorAssert.GetExpectedErrorText(result);
+        Assert.That(text.Contains("100", StringComparison.Ordinal), Is.True,
+            "The tool error must identify the page size limit.");
     }
 
     /// <summary>
@@ -132,13 +134,15 @@ public class DiscoveryTests : DeploymentFixture
     public async Task ListTables_ZeroPageSize_ReturnsErrorWithLimit()
     {
         McpClient client = await GetClientAsync();
-        CallToolResult result = await client.CallToolAsync("list_tables", new Dictionary<string, object?>
+        CallToolResult result = await CallToolAsync(client, "list_tables", new Dictionary<string, object?>
         {
             ["database"] = "StatFin",
             ["pageSize"] = 0
         });
 
-        Assert.That(GetToolErrorMessage(result), Does.Contain("100"));
+        string text = ToolErrorAssert.GetExpectedErrorText(result);
+        Assert.That(text.Contains("100", StringComparison.Ordinal), Is.True,
+            "The tool error must identify the page size limit.");
     }
 
     /// <summary>
@@ -148,12 +152,12 @@ public class DiscoveryTests : DeploymentFixture
     public async Task ListTables_UnknownDatabase_ReturnsError()
     {
         McpClient client = await GetClientAsync();
-        CallToolResult result = await client.CallToolAsync("list_tables", new Dictionary<string, object?>
+        CallToolResult result = await CallToolAsync(client, "list_tables", new Dictionary<string, object?>
         {
             ["database"] = "EiOle"
         });
 
-        Assert.That(result.IsError, Is.True);
+        ToolErrorAssert.GetExpectedErrorText(result);
     }
 
     /// <summary>
@@ -164,7 +168,7 @@ public class DiscoveryTests : DeploymentFixture
     {
         McpClient client = await GetClientAsync();
         McpClientTool tool = await GetToolAsync(client, "list_databases");
-        CallToolResult result = await client.CallToolAsync("list_databases", new Dictionary<string, object?>
+        CallToolResult result = await CallToolAsync(client, "list_databases", new Dictionary<string, object?>
         {
             ["lang"] = "sv"
         });
@@ -216,12 +220,4 @@ public class DiscoveryTests : DeploymentFixture
         return tool!;
     }
 
-    private static string GetToolErrorMessage(CallToolResult result)
-    {
-        Assert.That(result.IsError, Is.True);
-        Assert.That(result.Content, Is.Not.Empty);
-        Assert.That(result.Content[0], Is.TypeOf<TextContentBlock>());
-
-        return ((TextContentBlock)result.Content[0]).Text;
-    }
 }
