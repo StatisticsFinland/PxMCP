@@ -314,7 +314,7 @@ PxMCP.DeploymentTests/
     ├── SchemaAssertTests.cs # Offline tests for schema validation and bounded, value-free diagnostics
     ├── ToolErrorAssertTests.cs # Offline tests for safe tool error classification
     ├── JsonStatCoordinatesTests.cs # Offline tests for coordinate conversion and comparison
-    ├── PxApiDirectClientTests.cs # Offline tests for rejecting invalid route values
+    ├── PxApiDirectClientTests.cs # Offline tests for the direct PX API client using a stub HTTP handler
     └── RunInfoTests.cs     # Offline tests for sanitizing untrusted server metadata
 ```
 

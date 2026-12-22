@@ -7,13 +7,14 @@ namespace PxMCP.DeploymentTests.Support;
 
 /// <summary>
 /// Posts data queries straight to the PX API, bypassing PxMCP, so that PxMCP responses can be compared
-/// with the upstream source. Requests go through the shared <see cref="RequestPacer"/>.
+/// with the upstream source. Requests go through the shared <see cref="RequestPacer"/> unless a pacer is given.
 /// </summary>
 internal sealed partial class PxApiDirectClient : IDisposable
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(60);
 
-    private readonly HttpClient _httpClient = new() { Timeout = RequestTimeout };
+    private readonly HttpClient _httpClient;
+    private readonly RequestPacer _pacer;
     private readonly Uri _baseUri;
 
     /// <summary>
@@ -21,8 +22,21 @@ internal sealed partial class PxApiDirectClient : IDisposable
     /// </summary>
     /// <exception cref="InvalidOperationException">The configured base address is not an absolute http or https URI.</exception>
     public PxApiDirectClient()
+        : this(new HttpClientHandler(), RequestPacer.Shared, RunInfo.PxApiBaseUrl)
     {
-        if (!Uri.TryCreate(RunInfo.PxApiBaseUrl, UriKind.Absolute, out Uri? baseUri)
+    }
+
+    /// <summary>
+    /// Initializes a client with an explicit message handler, request pacer and base address, so that
+    /// tests can run without network access. The client disposes the handler.
+    /// </summary>
+    /// <param name="handler">The handler that sends the requests.</param>
+    /// <param name="pacer">The pacer that serializes and spaces the requests.</param>
+    /// <param name="baseUrl">The PX API base address.</param>
+    /// <exception cref="InvalidOperationException">The base address is not an absolute http or https URI.</exception>
+    internal PxApiDirectClient(HttpMessageHandler handler, RequestPacer pacer, string baseUrl)
+    {
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? baseUri)
             || (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
         {
             throw new InvalidOperationException("PXAPI_BASE_URL must be an absolute http or https URI.");
@@ -35,6 +49,8 @@ internal sealed partial class PxApiDirectClient : IDisposable
             Fragment = string.Empty
         };
         _baseUri = builder.Uri;
+        _pacer = pacer;
+        _httpClient = new(handler) { Timeout = RequestTimeout };
     }
 
     /// <summary>
@@ -61,7 +77,7 @@ internal sealed partial class PxApiDirectClient : IDisposable
         Uri uri = new(_baseUri,
             $"data/databases/{Uri.EscapeDataString(database)}/tables/{Uri.EscapeDataString(table)}"
             + $"?lang={Uri.EscapeDataString(language)}");
-        string body = await RequestPacer.Shared.ExecuteAsync(async () =>
+        string body = await _pacer.ExecuteAsync(async () =>
         {
             using HttpRequestMessage request = new(HttpMethod.Post, uri) { Content = JsonContent.Create(filters) };
             request.Headers.Accept.ParseAdd("application/json");
