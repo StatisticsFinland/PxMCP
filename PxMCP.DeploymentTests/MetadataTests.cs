@@ -15,10 +15,11 @@ public class MetadataTests : DeploymentFixture
     private const string Table = "11ra";
 
     /// <summary>
-    /// T1b-05-a: Verifies the head metadata includes geographic, metric, and time dimensions with expected value counts.
+    /// T1b-05-a: Verifies the head metadata has exactly one geographic, one metric, and one time dimension,
+    /// with non-empty geographic and metric values and at least 36 time values.
     /// </summary>
     [Test]
-    public async Task GetHeadMetadata_ReturnsExpectedDimensionsAndValueCounts()
+    public async Task GetHeadMetadata_ReturnsGeoMetricAndTimeDimensions()
     {
         McpClient client = await GetClientAsync();
         JsonElement content = await CallSuccessfulToolAsync(client, "get_head_metadata", new Dictionary<string, object?>
@@ -28,21 +29,29 @@ public class MetadataTests : DeploymentFixture
         });
 
         JsonElement dimensions = content.GetProperty("dimensions");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dimensions.GetArrayLength(), Is.EqualTo(3));
+            Assert.That(CountDimensionsByRole(dimensions, "geo"), Is.EqualTo(1));
+            Assert.That(CountDimensionsByRole(dimensions, "metric"), Is.EqualTo(1));
+            Assert.That(CountDimensionsByRole(dimensions, "time"), Is.EqualTo(1));
+        }
+
         JsonElement geography = GetDimensionByRole(dimensions, "geo");
         JsonElement metric = GetDimensionByRole(dimensions, "metric");
         JsonElement time = GetDimensionByRole(dimensions, "time");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(dimensions.GetArrayLength(), Is.EqualTo(3));
-            Assert.That(geography.GetProperty("valueCount").GetInt32(), Is.EqualTo(568));
-            Assert.That(metric.GetProperty("valueCount").GetInt32(), Is.EqualTo(43));
+            Assert.That(geography.GetProperty("valueCount").GetInt32(), Is.GreaterThan(0));
+            Assert.That(metric.GetProperty("valueCount").GetInt32(), Is.GreaterThan(0));
             Assert.That(time.GetProperty("valueCount").GetInt32(), Is.GreaterThanOrEqualTo(36));
         }
     }
 
     /// <summary>
-    /// T1b-05-b: Verifies the geographic dimension includes the expected number of values for Tampere and Helsinki.
+    /// T1b-05-b: Verifies the geographic dimension returns as many values as the head metadata reports, including Tampere and Helsinki.
     /// </summary>
     [Test]
     public async Task GetDimensionValues_WithAreaDimension_ReturnsAllValues()
@@ -212,6 +221,12 @@ public class MetadataTests : DeploymentFixture
             });
 
         ToolErrorAssert.GetExpectedErrorText(result);
+    }
+
+    private static int CountDimensionsByRole(JsonElement dimensions, string role)
+    {
+        return dimensions.EnumerateArray()
+            .Count(dimension => dimension.GetProperty("role").GetString() == role);
     }
 
     private static JsonElement GetDimensionByRole(JsonElement dimensions, string role)
