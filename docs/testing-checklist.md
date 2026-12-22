@@ -48,10 +48,14 @@ deployment or live data path works.
   ([discovery tests](../PxMCP.DeploymentTests/DiscoveryTests.cs)).
 - [x] Check search: language, scope, pagination and empty results
   ([search tests](../PxMCP.DeploymentTests/SearchTests.cs)).
-- [ ] Check head metadata, dimension values and table metadata.
-- [ ] Check query validation: valid filters, invalid selections and size limits.
-- [ ] Check data retrieval, missing values and error handling.
-- [ ] Complete search -> metadata -> validation -> data retrieval.
+- [x] Check head metadata, dimension values and table metadata
+  ([metadata tests](../PxMCP.DeploymentTests/MetadataTests.cs)).
+- [x] Check query validation: valid filters, invalid selections and size limits
+  ([validation tests](../PxMCP.DeploymentTests/ValidationTests.cs)).
+- [x] Check data retrieval, missing values and error handling
+  ([data tests](../PxMCP.DeploymentTests/DataTests.cs)).
+- [x] Complete search -> metadata -> validation -> data retrieval
+  ([chain tests](../PxMCP.DeploymentTests/ChainTests.cs)).
 - [ ] Compare selected results with an independent PX API response or versioned
   reference, matching observations by dimension-code coordinates.
 

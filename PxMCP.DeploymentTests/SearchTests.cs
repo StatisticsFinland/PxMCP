@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -149,10 +150,10 @@ public class SearchTests : DeploymentFixture
     }
 
     /// <summary>
-    /// T1b-04-g: Verifies that an unsupported search scope returns a tool error without asserting its message.
+    /// T1b-04-g: Verifies that an unsupported search scope returns a 400 Bad Request error.
     /// </summary>
     [Test]
-    public async Task Search_InvalidScope_ReturnsToolError()
+    public async Task Search_InvalidScope_ReturnsBadRequest()
     {
         McpClient client = await GetClientAsync();
         CallToolResult result = await CallToolAsync(client, "search", new Dictionary<string, object?>
@@ -161,7 +162,7 @@ public class SearchTests : DeploymentFixture
             ["scope"] = "foo"
         });
 
-        ToolErrorAssert.GetExpectedErrorText(result);
+        ToolErrorAssert.GetExpectedErrorText(result, HttpStatusCode.BadRequest);
     }
 
     private async Task<JsonElement> SearchAsync(Dictionary<string, object?> arguments)

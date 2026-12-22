@@ -1,3 +1,4 @@
+using System.Net;
 using PxMCP.DeploymentTests.Support;
 
 namespace PxMCP.DeploymentTests.SupportTests;
@@ -18,5 +19,20 @@ public class ToolErrorAssertTests
     public void Classify_ToolError_ReturnsSafeDescription(string text, string expected)
     {
         Assert.That(ToolErrorAssert.Classify(text), Is.EqualTo(expected));
+    }
+
+    /// <summary>Verifies that expected PX API statuses are distinguished from transport failures.</summary>
+    [TestCase("PX API returned 400 Bad Request", HttpStatusCode.BadRequest, true)]
+    [TestCase("PX API returned 404 Not Found", HttpStatusCode.NotFound, true)]
+    [TestCase("PX API returned 400 Bad Request", HttpStatusCode.NotFound, false)]
+    [TestCase("PX API returned 429 Too Many Requests", HttpStatusCode.BadRequest, false)]
+    [TestCase("PX API returned 503 Service Unavailable", HttpStatusCode.BadRequest, false)]
+    [TestCase("PX API request timed out; retry later", HttpStatusCode.BadRequest, false)]
+    [TestCase("PX API request failed during transport.", HttpStatusCode.BadRequest, false)]
+    [TestCase("unrecognized failure with private details", HttpStatusCode.BadRequest, false)]
+    public void HasExpectedStatus_PxApiError_ReturnsWhetherExpected(
+        string text, HttpStatusCode expectedStatusCode, bool expected)
+    {
+        Assert.That(ToolErrorAssert.HasExpectedStatus(text, expectedStatusCode), Is.EqualTo(expected));
     }
 }

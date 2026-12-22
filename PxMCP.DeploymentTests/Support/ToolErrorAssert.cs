@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.RegularExpressions;
 using ModelContextProtocol.Protocol;
 
@@ -32,6 +33,22 @@ internal static class ToolErrorAssert
     }
 
     /// <summary>
+    /// Verifies an expected PX API status and returns its text for value-free keyword checks.
+    /// </summary>
+    /// <param name="result">The tool result to check.</param>
+    /// <param name="expectedStatusCode">The expected upstream HTTP status code.</param>
+    /// <returns>The original error text, which must not be printed.</returns>
+    public static string GetExpectedErrorText(CallToolResult result, HttpStatusCode expectedStatusCode)
+    {
+        string text = GetExpectedErrorText(result);
+        string description = Classify(text);
+        string expectedDescription = $"PX API returned {(int)expectedStatusCode}";
+        Assert.That(HasExpectedStatus(text, expectedStatusCode), Is.True,
+            $"Expected {expectedDescription}, received {description}.");
+        return text;
+    }
+
+    /// <summary>
     /// Describes a tool error without returning untrusted response text.
     /// </summary>
     /// <param name="result">The tool result to describe.</param>
@@ -62,6 +79,11 @@ internal static class ToolErrorAssert
             return TimeoutMessage;
 
         return status is null ? UnknownError : $"PX API returned {status}";
+    }
+
+    internal static bool HasExpectedStatus(string? text, HttpStatusCode expectedStatusCode)
+    {
+        return Classify(text) == $"PX API returned {(int)expectedStatusCode}";
     }
 
     private static string GetText(CallToolResult result)

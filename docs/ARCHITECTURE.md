@@ -297,6 +297,10 @@ PxMCP.DeploymentTests/
 ├── ProtocolTests.cs        # MCP initialization, capabilities, tool discovery and output schema parsing
 ├── DiscoveryTests.cs       # Database and table discovery, paging and input validation
 ├── SearchTests.cs          # Search language, scope, database filtering, paging and errors
+├── MetadataTests.cs        # Head metadata, dimension values and full metadata consistency
+├── ValidationTests.cs      # Filter validity, cell-count limits and malformed filters
+├── DataTests.cs            # Data values, time filters, defaults, missing values, wildcards and errors
+├── ChainTests.cs           # Search-to-data workflows with metadata-derived selections
 ├── Support/
 │   ├── RequestPacer.cs     # Serializes and spaces requests that can reach the PX API
 │   ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
@@ -319,7 +323,7 @@ The endpoint address is never written to test output, assertion messages or arti
 
 Schema validation failures report up to ten JSON instance paths and failing schema keywords, with the expected format for format errors. Each diagnostic is limited to 300 characters plus a truncation marker. Response values, raw validator error messages, and schema URLs are not included. The `T1b-Support` tests run without endpoint configuration or network access.
 
-Unexpected tool errors report only a recognized PX API HTTP status, timeout, or an unknown-error classification. Expected tool-error tests require nonempty text and reject PX API 429, 5xx and timeout errors; required keywords are checked without printing the response text.
+Unexpected tool errors report only a recognized PX API HTTP status, timeout, or an unknown-error classification. Expected tool-error tests require nonempty text and reject PX API 429, 5xx and timeout errors; required keywords are checked without printing the response text. Tests that expect a particular PX API error require its exact status code, rejecting other HTTP errors and unclassified transport failures.
 
 NUnit marks this project nonparallel and uses one test worker. A shared process-local pacer serializes MCP tool calls and health requests and spaces their starts by at least one second to reduce PX API 429 responses. Initialize, tool discovery and offline support tests are not paced. A future direct PX API client must use the same pacer. This does not space upstream requests made within one tool call or requests from other processes.
 
@@ -330,6 +334,8 @@ Run with:
 ```bash
 PXMCP_ENDPOINT=<mcp-endpoint> PXMCP_HEALTH_URL=<health-url> dotnet test PxMCP.DeploymentTests
 ```
+
+`ChainTests` verifies a generic first-result workflow using `Last 1` filters and a Tampere 2020 population query. The latter examines up to five search results in order, skipping tables that lack geographic, metric or time dimensions or that lack the Tampere, "Väestö 31.12." or 2020 values (resolved one dimension at a time, stopping at the first missing value). It uses the codes of the first matching table, validates the one-cell selection, and checks the returned value.
 
 ## PxMCP.Inspector (Dev Tool)
 
