@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using System.Text.Json;
@@ -45,12 +46,12 @@ internal sealed partial class PxApiDirectClient : IDisposable
     /// <param name="language">The two-letter response language.</param>
     /// <returns>The JSON-stat2 dataset.</returns>
     /// <exception cref="ArgumentException">An identifier or the language has an unexpected format.</exception>
-    /// <exception cref="HttpRequestException">The request failed or returned an error status code.</exception>
+    /// <exception cref="HttpRequestException">The request failed or returned an error or partial-content (206) status code.</exception>
     public async Task<JsonElement> PostDataAsync(
         string database, string table, Dictionary<string, object?> filters, string language)
     {
-        ValidateIdentifier(database, nameof(database));
-        ValidateIdentifier(table, nameof(table));
+        ValidateIdentifier(DatabasePattern(), database, nameof(database));
+        ValidateIdentifier(TablePattern(), table, nameof(table));
         if (!LanguagePattern().IsMatch(language))
             throw new ArgumentException("The language must be two lowercase letters.", nameof(language));
 
@@ -62,6 +63,11 @@ internal sealed partial class PxApiDirectClient : IDisposable
             using HttpRequestMessage request = new(HttpMethod.Post, uri) { Content = JsonContent.Create(filters) };
             request.Headers.Accept.ParseAdd("application/json");
             using HttpResponseMessage response = await _httpClient.SendAsync(request);
+
+            // A partial response may be incomplete and must not become the comparison baseline.
+            if (response.StatusCode == HttpStatusCode.PartialContent)
+                throw new HttpRequestException("PX API returned 206 Partial Content.", inner: null, response.StatusCode);
+
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsStringAsync();
         });
@@ -76,15 +82,19 @@ internal sealed partial class PxApiDirectClient : IDisposable
         _httpClient.Dispose();
     }
 
-    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")]
-    private static partial Regex IdentifierPattern();
+    // The identifier rules mirror PxApiArgumentValidator in PxMCP, restricted to ASCII.
+    [GeneratedRegex(@"^[A-Za-z0-9]{1,50}\z")]
+    private static partial Regex DatabasePattern();
 
-    [GeneratedRegex("^[a-z]{2}$")]
+    [GeneratedRegex(@"^[A-Za-z0-9_-]{1,50}\z")]
+    private static partial Regex TablePattern();
+
+    [GeneratedRegex(@"^[a-z]{2}\z")]
     private static partial Regex LanguagePattern();
 
-    private static void ValidateIdentifier(string value, string parameterName)
+    private static void ValidateIdentifier(Regex pattern, string value, string parameterName)
     {
-        if (!IdentifierPattern().IsMatch(value))
+        if (!pattern.IsMatch(value))
             throw new ArgumentException("The identifier has an unexpected format.", parameterName);
     }
 }

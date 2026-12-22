@@ -314,6 +314,7 @@ PxMCP.DeploymentTests/
     ├── SchemaAssertTests.cs # Offline tests for schema validation and bounded, value-free diagnostics
     ├── ToolErrorAssertTests.cs # Offline tests for safe tool error classification
     ├── JsonStatCoordinatesTests.cs # Offline tests for coordinate conversion and comparison
+    ├── PxApiDirectClientTests.cs # Offline tests for rejecting invalid route values
     └── RunInfoTests.cs     # Offline tests for sanitizing untrusted server metadata
 ```
 
@@ -341,7 +342,7 @@ PXMCP_ENDPOINT=<mcp-endpoint> PXMCP_HEALTH_URL=<health-url> dotnet test PxMCP.De
 
 `ChainTests` verifies a generic first-result workflow using `Last 1` filters and a Tampere 2020 population query. The latter examines up to five search results in order, skipping tables that lack geographic, metric or time dimensions or that lack the Tampere, "Väestö 31.12." or 2020 values (resolved one dimension at a time, stopping at the first missing value). It uses the codes of the first matching table, validates the one-cell selection, and checks the returned value.
 
-`ComparisonTests` send the same query to PxMCP's `get_data` tool and directly to the PX API (`PxApiDirectClient`), convert both JSON-stat2 responses to cells keyed by sorted `dimension=code` pairs (`JsonStatCoordinates`), and require identical coordinates, values (including `null`) and statuses. Dimension ids are resolved from head metadata by role or id prefix; only category codes such as `KU837` are fixed. Direct request failures report only the exception type and HTTP status code.
+`ComparisonTests` send the same query to PxMCP's `get_data` tool and directly to the PX API (`PxApiDirectClient`), convert both JSON-stat2 responses to cells keyed by sorted `dimension=code` pairs (`JsonStatCoordinates`), and require identical coordinates, values (including `null`) and statuses. Dimension ids are resolved from head metadata by role or id prefix; only category codes such as `KU837` are fixed. Direct request failures report only the exception type and HTTP status code; `PxApiDirectClient` validates database and table ids with the same rules as `PxApiArgumentValidator` (restricted to ASCII) and rejects HTTP 206 responses.
 
 ## PxMCP.Inspector (Dev Tool)
 
