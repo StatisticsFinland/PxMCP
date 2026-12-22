@@ -83,23 +83,26 @@ public class DataTests : DeploymentFixture
     }
 
     /// <summary>
-    /// T1b-07-d: Verifies a missing value remains null and carries a status description.
+    /// T1b-07-d: Verifies a permanently missing value in the life expectancy table (1966) remains null
+    /// and carries a status description, while the value for 1971 is returned.
     /// </summary>
     [Test]
     public async Task GetData_MissingValue_ReturnsNullWithStatus()
     {
-        Dictionary<string, string> dimensions = await GetDimensionIdsByRoleAsync();
+        const string table = "12am";
+        Dictionary<string, string> dimensions = await GetDimensionIdsByRoleAsync(table);
+        string timeDimension = dimensions["time"];
         JsonElement result = await GetDataAsync(new Dictionary<string, object?>
         {
-            [dimensions["geo"]] = Code("KU837"),
-            [dimensions["metric"]] = Code("vaerak-tal_huoltos"),
-            [dimensions["time"]] = Code("2024", "2025")
-        });
+            [timeDimension] = Code("1966", "1971"),
+            [dimensions["other"]] = Code("SSS"),
+            [dimensions["metric"]] = Code("eodote_0")
+        }, table);
         JsonElement values = result.GetProperty("value");
-        int value2024Index = GetValueIndex(result, dimensions["time"], "2024");
-        int value2025Index = GetValueIndex(result, dimensions["time"], "2025");
+        int value1966Index = GetValueIndex(result, timeDimension, "1966");
+        int value1971Index = GetValueIndex(result, timeDimension, "1971");
         JsonElement status = result.GetProperty("status")
-            .GetProperty(value2025Index.ToString(CultureInfo.InvariantCulture));
+            .GetProperty(value1966Index.ToString(CultureInfo.InvariantCulture));
         string statusCode = status.GetString()!;
         JsonElement description = result.GetProperty("extension")
             .GetProperty("missingValueDescriptions")
@@ -107,8 +110,9 @@ public class DataTests : DeploymentFixture
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(values[value2024Index].GetDouble(), Is.EqualTo(120.7));
-            Assert.That(values[value2025Index].ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(values.GetArrayLength(), Is.EqualTo(2));
+            Assert.That(values[value1966Index].ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(values[value1971Index].GetDouble(), Is.EqualTo(70.08));
             Assert.That(string.IsNullOrWhiteSpace(description.GetString()), Is.False);
         }
     }
@@ -191,9 +195,9 @@ public class DataTests : DeploymentFixture
             "The tool error must identify the unknown code.");
     }
 
-    private async Task<Dictionary<string, string>> GetDimensionIdsByRoleAsync()
+    private async Task<Dictionary<string, string>> GetDimensionIdsByRoleAsync(string table = Table)
     {
-        JsonElement headMetadata = await GetHeadMetadataAsync();
+        JsonElement headMetadata = await GetHeadMetadataAsync(table);
         return headMetadata.GetProperty("dimensions")
             .EnumerateArray()
             .ToDictionary(
@@ -202,20 +206,20 @@ public class DataTests : DeploymentFixture
                 StringComparer.Ordinal);
     }
 
-    private async Task<JsonElement> GetHeadMetadataAsync()
+    private async Task<JsonElement> GetHeadMetadataAsync(string table = Table)
     {
         return await CallSuccessfulToolAsync("get_head_metadata", new Dictionary<string, object?>
         {
             ["database"] = Database,
-            ["table"] = Table
+            ["table"] = table
         });
     }
 
-    private async Task<JsonElement> GetDataAsync(Dictionary<string, object?>? filters = null)
+    private async Task<JsonElement> GetDataAsync(Dictionary<string, object?>? filters = null, string table = Table)
     {
         McpClient client = await GetClientAsync();
         McpClientTool tool = await GetToolAsync(client, "get_data");
-        CallToolResult result = await CallDataToolAsync(filters);
+        CallToolResult result = await CallDataToolAsync(filters, table);
         SchemaAssert.MatchesOutputSchema(tool.ProtocolTool, result);
         return result.StructuredContent!.Value;
     }
