@@ -46,7 +46,10 @@ internal sealed partial class PxApiDirectClient : IDisposable
     /// <param name="language">The two-letter response language.</param>
     /// <returns>The JSON-stat2 dataset.</returns>
     /// <exception cref="ArgumentException">An identifier or the language has an unexpected format.</exception>
-    /// <exception cref="HttpRequestException">The request failed or returned an error or partial-content (206) status code.</exception>
+    /// <exception cref="HttpRequestException">
+    /// The request failed, returned an error or partial-content (206) status code, or returned a body that is not a JSON object.
+    /// The exception message is fixed and never contains response content.
+    /// </exception>
     public async Task<JsonElement> PostDataAsync(
         string database, string table, Dictionary<string, object?> filters, string language)
     {
@@ -72,8 +75,19 @@ internal sealed partial class PxApiDirectClient : IDisposable
             return await response.Content.ReadAsStringAsync();
         });
 
-        using JsonDocument document = JsonDocument.Parse(body);
-        return document.RootElement.Clone();
+        // The parser's exception message can quote response content, so it is not kept as an inner exception.
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new JsonException();
+
+            return document.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            throw new HttpRequestException("PX API returned malformed JSON.");
+        }
     }
 
     /// <inheritdoc />
