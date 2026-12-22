@@ -56,8 +56,10 @@ deployment or live data path works.
   ([data tests](../PxMCP.DeploymentTests/DataTests.cs)).
 - [x] Complete search -> metadata -> validation -> data retrieval
   ([chain tests](../PxMCP.DeploymentTests/ChainTests.cs)).
-- [ ] Compare selected results with an independent PX API response or versioned
-  reference, matching observations by dimension-code coordinates.
+- [x] Compare selected results with an independent PX API response or versioned
+  reference, matching observations by dimension-code coordinates
+  ([comparison tests](../PxMCP.DeploymentTests/ComparisonTests.cs)).
+  Check the relevant run separately to determine whether it passed.
 
 ## T2 - Controlled agent evaluation
 
