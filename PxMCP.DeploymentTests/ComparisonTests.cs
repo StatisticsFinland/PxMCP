@@ -51,21 +51,22 @@ public class ComparisonTests : DeploymentFixture
     }
 
     /// <summary>
-    /// T1b-09-b: Verifies a missing value and its status match the PX API.
+    /// T1b-09-b: Verifies a permanently missing value (life expectancy 1966) and its status match the PX API,
+    /// and that the response contains exactly one null value with a status.
     /// </summary>
     [Test]
     public async Task GetData_MissingValue_MatchesPxApi()
     {
-        const string table = "11ra";
-        string geography = await GetDimensionIdAsync(table, role: "geo");
-        string metric = await GetDimensionIdAsync(table, role: "metric");
+        const string table = "12am";
         string time = await GetDimensionIdAsync(table, role: "time");
+        string sex = await GetDimensionIdAsync(table, idPrefix: "sukupuoli_");
+        string metric = await GetDimensionIdAsync(table, role: "metric");
 
         IReadOnlyDictionary<string, JsonStatCell> cells = await AssertMatchesPxApiAsync(table, new()
         {
-            [geography] = Code("KU837"),
-            [metric] = Code("vaerak-tal_huoltos"),
-            [time] = Code("2024", "2025")
+            [time] = Code("1966", "1971"),
+            [sex] = Code("SSS"),
+            [metric] = Code("eodote_0")
         });
 
         using (Assert.EnterMultipleScope())
