@@ -44,17 +44,13 @@ public sealed class FrameworkLoggingTests
                     """{"query":{"q":"test","target":"Content","lang":"en"},"results":[],"pagingInfo":{"currentPage":1,"pageSize":20,"totalItems":0}}""",
                     Encoding.UTF8, "application/json")
             });
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            EnvironmentName = "Testing"
-        });
-        builder.WebHost.UseTestServer();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        WebApplicationBuilder builder = TestApplicationBuilder.Create(new()
         {
             ["PxApi:BaseUrl"] = "https://pxapi.test.invalid/px/beta/",
             ["Logging:LogLevel:Default"] = minimumLevel,
             ["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning"
         });
+        builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
         builder.Logging.AddProvider(provider.Object);
         await using WebApplication app = Program.CreateApplication(builder, services =>

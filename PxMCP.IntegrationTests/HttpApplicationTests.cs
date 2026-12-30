@@ -1098,19 +1098,14 @@ public sealed class HttpApplicationTests
 
     private static WebApplicationBuilder CreateBuilder(string? pxApiBaseUrl)
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            EnvironmentName = "Testing"
-        });
-        builder.WebHost.UseTestServer();
-
         Dictionary<string, string?> configuration = [];
         if (pxApiBaseUrl is not null)
         {
             configuration["PxApi:BaseUrl"] = pxApiBaseUrl;
         }
 
-        builder.Configuration.AddInMemoryCollection(configuration);
+        WebApplicationBuilder builder = TestApplicationBuilder.Create(configuration);
+        builder.WebHost.UseTestServer();
         return builder;
     }
 

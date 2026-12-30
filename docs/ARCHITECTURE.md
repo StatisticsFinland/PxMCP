@@ -8,6 +8,7 @@ PxMCP.slnx
 ├── PxMCP.Tests/            # Unit tests (NUnit + Moq)
 ├── PxMCP.McpTests/         # MCP protocol-level tests with in-process stream transport
 ├── PxMCP.IntegrationTests/ # HTTP application integration tests with mocked PX API
+├── PxMCP.DeploymentTests/  # Out-of-process tests against a running PxMCP (real data, no mocks)
 └── PxMCP.Inspector/        # MCP Inspector (Node.js dev tool)
 ```
 
@@ -18,6 +19,7 @@ PxMCP.slnx
 `Program.cs` — configures DI, HTTP client, and MCP server:
 
 - Binds `PxApiOptions` from the `"PxApi"` config section
+- Registers the Microsoft OpenTelemetry distro with Azure Monitor export only when a connection string is configured and `AzureMonitor:Enabled` is true (default). Collects incoming ASP.NET Core requests, metrics and `ILogger` logs with scopes; outbound HTTP and unrelated library instrumentation are disabled to avoid exporting caller-controlled PX API URLs. Trace sampling is disabled and logs are independent of trace sampling.
 - Validates `PxApi:BaseUrl` at application creation; it must be an absolute HTTP(S) URL without user information, query, or fragment
 - Binds `McpSecurityOptions` from the `"McpSecurity"` section into an immutable `McpRequestPolicy` singleton; invalid hosts or origins fail at application creation
 - Registers `PxApiClient` as a typed `HttpClient` via `AddHttpClient<IPxApiClient, PxApiClient>`, with built-in request logging removed because URL paths contain caller-supplied database/table IDs
@@ -81,7 +83,8 @@ PxMCP/
 
 | Package                           | Version | Purpose                            |
 | --------------------------------- | ------- | ---------------------------------- |
-| `ModelContextProtocol.AspNetCore` | 1.2.0   | MCP server SDK with HTTP transport |
+| `ModelContextProtocol.AspNetCore` | 2.5.0   | MCP server SDK with HTTP transport |
+| `Microsoft.OpenTelemetry` | 1.2.0 | Optional OpenTelemetry collection and Azure Monitor export |
 
 ### Data Flow
 
@@ -251,6 +254,8 @@ Outputs every tool's name, description, and full JSON schema as an MCP client se
 
 Tests the production ASP.NET Core application primarily through ASP.NET Core `TestServer`. The application composition method is shared with production startup; tests configure an in-memory host and replace `IPxApiClient` with a strict Moq mock. These tests exercise dependency injection, HTTP routing, MCP transport, and tool invocation without calling the live PX API.
 
+HTTP fixtures use `TestApplicationBuilder`, which clears inherited configuration sources, applies explicit test settings, and sets `AzureMonitor:Enabled=false`. Telemetry registration tests use a separate builder with cleared configuration sources and inspect service registrations without starting providers.
+
 The project tests `/health`, MCP initialization and tool discovery/invocation at `/mcp`. Keep these distinct from `PxMCP.McpTests`: protocol tests use a stream transport to focus on MCP schemas and binding, while integration tests verify those features through the production HTTP host.
 
 HTTP request-abort tests cancel the client's active POST through `TestServer` and verify cancellation reaches upstream data retrieval, the metadata stage of filtered queries, and the size-limit HEAD stage of query validation. A canceled metadata stage does not start a data request. These are in-process host checks, not validation of a deployed reverse proxy or real network disconnect.
@@ -267,11 +272,77 @@ Identifier-rejection cases delegate to the real API client with a strict HTTP ha
 
 The data-fidelity case delegates its mocked API boundary to a real `PxApiClient` backed by a mocked HTTP handler. It compares an independently written upstream JSON fixture with the MCP response to cover deserialization and serialization together, including zero versus null values, synthetic status codes, dimension order, units, notes, provenance, and extensions. The fixture does not establish the meaning of real upstream status codes or validate live statistics.
 
+`McpProtocolCompatibilityTests` pins MCP protocol and client-visible invariants on loopback Kestrel, including the real HTTP transport for malformed requests. It verifies that initialize advertises `logging` without `tools.listChanged`; `server/discover` returns supported versions and capabilities; malformed JSON returns HTTP 400 with a JSON-RPC error; protocol DTO fields are case-sensitive; and default, discovery-capable, and initialize-only clients connect through their expected paths. Malformed bodies must not echo caller input in responses or logs and must release their concurrency slot. Optional null members are omitted while documented explicit nulls (`source`, `updated`) remain null in both `structuredContent` and the text block. The suite also checks invalid UTF-8 replacement behavior and ensures SDK span tags never contain tool argument values.
+
+For PxMCP's stateless transport, SDK 2.5.0 sends successful JSON-RPC replies over SSE (`text/event-stream`), including `initialize` and `server/discover`. There is no successful `application/json` reply on this path to pin a charset for. The malformed-JSON HTTP 400 response is a separate path and is tested as `application/json; charset=utf-8`.
+
 Run with:
 
 ```bash
 dotnet test PxMCP.IntegrationTests
 ```
+
+### Known SDK 2.5.0 limitation: mis-cased tool parameters
+
+A `tools/call` request that sends `Name` instead of the required `name` is rejected before the tool runs. SDK 2.5.0 returns HTTP 200 with an SSE-framed JSON-RPC `-32603` (Internal error), rather than `-32602` (Invalid params). PxMCP leaves the SDK response unchanged. The regression test requires a JSON-RPC error and no upstream call without pinning the error code. When evaluating SDK patches, check the release notes and replay this case to see whether the SDK now reports invalid parameters.
+
+## PxMCP.DeploymentTests (Deployment Tests)
+
+Out-of-process T1b tests (see `docs/testing-checklist.md`) that connect to a running PxMCP over Streamable HTTP with the `ModelContextProtocol.Core` client. They use real data and no mocks, and have no project reference to `PxMCP`. This project is the deliberate exception to the mocking rule that applies to the other test projects.
+
+```
+PxMCP.DeploymentTests/
+├── DeploymentFixture.cs    # Endpoint configuration, lazy MCP client, health URL, ignore when not configured
+├── EndpointTests.cs        # Health check and run details
+├── ProtocolTests.cs        # MCP initialization, capabilities, tool discovery and output schema parsing
+├── DiscoveryTests.cs       # Database and table discovery, paging and input validation
+├── SearchTests.cs          # Search language, scope, database filtering, paging and errors
+├── MetadataTests.cs        # Head metadata, dimension values and full metadata consistency
+├── ValidationTests.cs      # Filter validity, cell-count limits and malformed filters
+├── DataTests.cs            # Data values, time filters, defaults, missing values, wildcards and errors
+├── ChainTests.cs           # Search-to-data workflows with metadata-derived selections
+├── ComparisonTests.cs      # PxMCP get_data cells compared with direct PX API responses
+├── Support/
+│   ├── RequestPacer.cs     # Serializes and spaces requests that can reach the PX API
+│   ├── SchemaAssert.cs     # Validates structured results against output schemas, including formats
+│   ├── ToolErrorAssert.cs  # Checks expected tool errors and classifies upstream failures safely
+│   ├── JsonStatCoordinates.cs # Converts JSON-stat2 to coordinate-keyed cells and compares them
+│   ├── PxApiDirectClient.cs # Posts data queries straight to the PX API for comparison
+│   └── RunInfo.cs          # Writes bounded, sanitized server info, comparison PX API URL and timestamp
+└── SupportTests/
+    ├── RequestPacerTests.cs # Offline pacing tests using a virtual clock
+    ├── SchemaAssertTests.cs # Offline tests for schema validation and bounded, value-free diagnostics
+    ├── ToolErrorAssertTests.cs # Offline tests for safe tool error classification
+    ├── JsonStatCoordinatesTests.cs # Offline tests for coordinate conversion and comparison
+    ├── PxApiDirectClientTests.cs # Offline tests for the direct PX API client using a stub HTTP handler
+    └── RunInfoTests.cs     # Offline tests for sanitizing untrusted server metadata
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `PXMCP_ENDPOINT` | MCP endpoint of the running PxMCP. When not set, endpoint-dependent tests are ignored; offline support tests still run. |
+| `PXMCP_HEALTH_URL` | Health check URL. When not set, it is derived from an endpoint ending in `/mcp`; otherwise the health test is ignored. |
+| `PXAPI_BASE_URL` | PX API that `ComparisonTests` query directly. Defaults to `https://api.stat.fi/px/beta`. It must be the PX API the tested PxMCP uses. |
+
+The endpoint address is never written to test output, assertion messages or artifacts; connection failures report only the exception type and HTTP status code.
+
+Schema validation failures report up to ten JSON instance paths and failing schema keywords, with the expected format for format errors. Each diagnostic is limited to 300 characters plus a truncation marker. Response values, raw validator error messages, and schema URLs are not included. The `T1b-Support` tests run without endpoint configuration or network access.
+
+Unexpected tool errors report only a recognized PX API HTTP status, timeout, or an unknown-error classification. Expected tool-error tests require nonempty text and reject PX API 429, 5xx and timeout errors; required keywords are checked without printing the response text. Tests that expect a particular PX API error require its exact status code, rejecting other HTTP errors and unclassified transport failures.
+
+NUnit marks this project nonparallel and uses one test worker. A shared process-local pacer serializes MCP tool calls, direct PX API requests and health requests and spaces their starts by at least one second to reduce PX API 429 responses. Initialize, tool discovery and offline support tests are not paced. This does not space upstream requests made within one tool call or requests from other processes.
+
+`.github/workflows/deployment-tests.yml` runs the project against the deployed environment. It is started manually (`workflow_dispatch`) on `dev` only, takes `PXMCP_ENDPOINT` and `PXMCP_HEALTH_URL` from the `dev` environment secrets, checks configuration and reachability, and uploads TRX results. It never starts PxMCP on the runner.
+
+Run with:
+
+```bash
+PXMCP_ENDPOINT=<mcp-endpoint> PXMCP_HEALTH_URL=<health-url> dotnet test PxMCP.DeploymentTests
+```
+
+`ChainTests` verifies a generic first-result workflow using `Last 1` filters and a Tampere 2020 population query. The latter examines up to five search results in order, skipping tables that lack geographic, metric or time dimensions or that lack the Tampere, "Väestö 31.12." or 2020 values (resolved one dimension at a time, stopping at the first missing value). It uses the codes of the first matching table, validates the one-cell selection, and checks the returned value.
+
+`ComparisonTests` send the same query to PxMCP's `get_data` tool and directly to the PX API (`PxApiDirectClient`), convert both JSON-stat2 responses to cells keyed by sorted `dimension=code` pairs (`JsonStatCoordinates`), and require identical coordinates, values (including `null`) and statuses. Dimension ids are resolved from head metadata by role or id prefix; only category codes such as `KU837` are fixed. Direct request failures report only the exception type and HTTP status code; `PxApiDirectClient` validates database and table ids with the same rules as `PxApiArgumentValidator` (restricted to ASCII) and rejects HTTP 206 responses.
 
 ## PxMCP.Inspector (Dev Tool)
 

@@ -252,13 +252,9 @@ public sealed class McpRequestValidationTests
         Dictionary<string, string?> configuration,
         Mock<IPxApiClient> apiClient)
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            EnvironmentName = "Testing"
-        });
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
         configuration["PxApi:BaseUrl"] = "https://pxapi.test.invalid/px/beta/";
-        builder.Configuration.AddInMemoryCollection(configuration);
+        WebApplicationBuilder builder = TestApplicationBuilder.Create(configuration);
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
         WebApplication app = Program.CreateApplication(builder, services =>
         {
             services.RemoveAll<IPxApiClient>();
@@ -270,13 +266,9 @@ public sealed class McpRequestValidationTests
 
     private static WebApplicationBuilder CreateBuilder(Dictionary<string, string?> configuration)
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            EnvironmentName = "Testing"
-        });
-        builder.WebHost.UseTestServer();
         configuration["PxApi:BaseUrl"] = "https://pxapi.test.invalid/px/beta/";
-        builder.Configuration.AddInMemoryCollection(configuration);
+        WebApplicationBuilder builder = TestApplicationBuilder.Create(configuration);
+        builder.WebHost.UseTestServer();
         return builder;
     }
 
